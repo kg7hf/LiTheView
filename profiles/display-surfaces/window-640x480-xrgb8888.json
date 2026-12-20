@@ -1,0 +1,49 @@
+{
+  "$schema": "../../schema/display-surface.schema.json",
+  "schemaVersion": 1,
+  "id": "litheview.surface.window-640x480-xrgb8888",
+  "displayName": "Desktop window 640x480 XRGB8888",
+  "compatibilityFamily": "litheview.surface-family.window-640x480",
+  "shape": "rectangle",
+  "physicalSize": {
+    "widthMillimeters": 169.33,
+    "heightMillimeters": 127.0
+  },
+  "pixelSize": {
+    "width": 640,
+    "height": 480
+  },
+  "coordinateSystem": {
+    "origin": "topLeft",
+    "rotationDegrees": 0
+  },
+  "painterSurface": {
+    "format": "xrgb8888",
+    "colorDepthBits": 24,
+    "storageBitsPerPixel": 32
+  },
+  "nativeDisplay": {
+    "colorModel": "rgb",
+    "colorDepthBits": 24,
+    "transferUnitBits": 24,
+    "transferFormat": "rgb888Parallel"
+  },
+  "safeArea": {
+    "x": 0,
+    "y": 0,
+    "width": 640,
+    "height": 480
+  },
+  "inputCapabilities": [
+    "touch",
+    "keyboard"
+  ],
+  "provenance": {
+    "manufacturer": "LitheView",
+    "model": "Software window 640x480",
+    "sourceUrl": "https://github.com/kg7hf/LiTheView",
+    "sourceDocument": "Repository software window contract",
+    "sourceSha256": null,
+    "notes": "A fixed 640 by 480 logical window drawn into a 32-bit XRGB8888 framebuffer on a desktop. The physical size is nominal (96 pixels per inch) because a window has no panel; it only keeps the editing profile valid. Keyboard and mouse input are declared by the logical-input catalogue, not by this profile."
+  }
+}

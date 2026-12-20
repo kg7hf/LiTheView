@@ -304,7 +304,8 @@ bindings. Reimport older animation resources whose manifests lack converter `ent
 The native worker supports RGB565, RGB888, XRGB8888, and ARGB8888 surfaces; rectangular and circular
 viewports; shaped masks; quantization; and pointer, key, encoder, button, focus, and time input. Preview
 requests contain a surface and immutable form snapshot, not a target profile. The headless
-`preview render <form.xml> <surface.json> <worker.exe> <frame.raw>` command accepts up to 64
+`preview render <form.xml> <surface.json> <worker.exe> <frame.raw>` command accepts an optional
+`--face <built-in face id>` (the project's `defaultFace`, for example `dejavu-sans-20`) and up to 64
 `--input` steps (`focus`, `next`, `previous`, `select`, `key:<name>`, `press|move|release|cancel:<x>,<y>`,
 `elapsed:<ms>`) to render a button's focused, pressed, or latched state, or a tab change, through the
 real worker. See [`docs/BUTTONS.md`](../../docs/BUTTONS.md), [`docs/TABS.md`](../../docs/TABS.md), and

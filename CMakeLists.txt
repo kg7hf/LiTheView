@@ -26,6 +26,14 @@ if(LITHEVIEW_BUILD_RENDERING_FIXTURES AND WIN32)
     set(litheview_win32_default ON)
 endif()
 option(LITHEVIEW_BUILD_WIN32 "Build Win32 rendering inspection tools" ${litheview_win32_default})
+# The Win32 window layer and native runner: a platform library beside Core, never part of it.
+set(litheview_platform_win32_default OFF)
+if(WIN32 AND NOT CMAKE_CROSSCOMPILING)
+    set(litheview_platform_win32_default ON)
+endif()
+option(LITHEVIEW_BUILD_PLATFORM_WIN32
+    "Provide LitheView::PlatformWin32, the Win32 window layer and native runner"
+    ${litheview_platform_win32_default})
 set(LITHEVIEW_DESTINATION_FORMAT "ALL" CACHE STRING
     "Compiled destination writers: ALL, RGB565, RGB888, XRGB8888, ARGB8888, R2_PACKED2X2, RRRR2222, or RYRY2222")
 set_property(CACHE LITHEVIEW_DESTINATION_FORMAT PROPERTY STRINGS
@@ -108,21 +116,37 @@ if(LITHEVIEW_BUILD_RENDERING_FIXTURES OR (LITHEVIEW_BUILD_TESTS AND LITHEVIEW_BU
     include(cmake/rendering_fixtures.cmake)
 endif()
 
+# The first-party warning set. tests/narrowing_gate.cmake compiles one sample of every implicit
+# narrowing form with exactly these flags and fails the configure step when a sample is accepted,
+# so a flag removed here cannot go unnoticed.
+set(LITHEVIEW_MSVC_WARNING_FLAGS /W4 /permissive-)
+set(LITHEVIEW_GNU_WARNING_FLAGS
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Wconversion
+    -Wsign-conversion
+    -Wdouble-promotion
+    -Wold-style-cast)
+# GCC alone reports a narrowing of arithmetic on small operands (std::uint8_t sum = a + b, a shift
+# of a std::uint16_t), which -Wconversion leaves out because the operands fit. Clang and MSVC accept
+# those forms, so GCC is the one compiler that holds the line here. -Warith-conversion exists only
+# in GCC: clang and clang-tidy reject it as an unknown warning option, and clang-tidy reads the
+# compile_commands.json of a GCC build. tools/run-static-analysis.ps1 therefore configures its
+# analysis build with LITHEVIEW_GNU_ONLY_WARNINGS=OFF; the GCC host and Arm builds keep it.
+option(LITHEVIEW_GNU_ONLY_WARNINGS "Add the GCC-only warning flags (-Warith-conversion) under GCC" ON)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND LITHEVIEW_GNU_ONLY_WARNINGS)
+    list(APPEND LITHEVIEW_GNU_WARNING_FLAGS -Warith-conversion)
+endif()
+
 function(litheview_configure_first_party_target target_name)
     if(MSVC)
-        target_compile_options(${target_name} PRIVATE /W4 /permissive-)
+        target_compile_options(${target_name} PRIVATE ${LITHEVIEW_MSVC_WARNING_FLAGS})
         if(LITHEVIEW_WARNINGS_AS_ERRORS)
             target_compile_options(${target_name} PRIVATE /WX)
         endif()
     else()
-        target_compile_options(${target_name} PRIVATE
-            -Wall
-            -Wextra
-            -Wpedantic
-            -Wconversion
-            -Wsign-conversion
-            -Wdouble-promotion
-            -Wold-style-cast)
+        target_compile_options(${target_name} PRIVATE ${LITHEVIEW_GNU_WARNING_FLAGS})
         if(CMAKE_CROSSCOMPILING AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
             target_compile_options(${target_name} PRIVATE -ffreestanding)
         endif()
@@ -137,12 +161,40 @@ function(litheview_configure_first_party_target target_name)
     endif()
 endfunction()
 
-add_custom_target(litheview_cast_audit ALL
-    COMMAND ${CMAKE_COMMAND}
-        -DLITHEVIEW_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_casts.cmake
-    VERBATIM
-)
+# Seven first-party executables include <iostream> or <chrono>. Under the core's public /EHs-c- the
+# MSVC standard library reports C4530 for the try blocks in those headers, which /W4 /WX turns into
+# an error. _HAS_EXCEPTIONS=0, the library's switch for a no-exceptions build, compiles those blocks
+# out. It changes the standard library's own types (std::exception, the optional access check), so
+# it is set only on these executables: never on a library that is installed or linked into an
+# application, and never on LitheView::Core's interface.
+function(litheview_allow_msvc_headers_without_exceptions target_name)
+    if(MSVC AND LITHEVIEW_DISABLE_EXCEPTIONS_RTTI)
+        target_compile_definitions(${target_name} PRIVATE _HAS_EXCEPTIONS=0)
+    endif()
+endfunction()
+
+# The cast audit (tools/check_casts.py, docs/CAST_AUDIT.md) reads every first-party C++ source, so
+# it needs a Python 3 interpreter, and only when the tests are configured. A build or install of the
+# library without tests never looks for Python. A project that adds LitheView as a subdirectory is
+# not made to find Python for it either.
+if(LITHEVIEW_BUILD_TESTS)
+    find_package(Python3 3.10 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        add_custom_target(litheview_cast_audit ALL
+            COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_casts.py
+                --root ${CMAKE_CURRENT_SOURCE_DIR}
+            VERBATIM
+        )
+    elseif(LITHEVIEW_IS_TOP_LEVEL)
+        message(FATAL_ERROR
+            "The cast audit (tools/check_casts.py) needs Python 3.10 or newer, and none was found. "
+            "Install Python 3, point Python3_ROOT_DIR at it, or configure with "
+            "-DLITHEVIEW_BUILD_TESTS=OFF.")
+    else()
+        message(STATUS "LitheView cast audit skipped: no Python 3.10 interpreter found")
+    endif()
+endif()
 
 add_library(litheview_core STATIC
     src/application.cpp
@@ -162,7 +214,9 @@ add_library(litheview_core STATIC
     src/xml_writer.cpp
 )
 add_library(LitheView::Core ALIAS litheview_core)
-add_dependencies(litheview_core litheview_cast_audit)
+if(TARGET litheview_cast_audit)
+    add_dependencies(litheview_core litheview_cast_audit)
+endif()
 set_target_properties(litheview_core PROPERTIES EXPORT_NAME Core)
 target_compile_features(litheview_core PUBLIC cxx_std_23)
 target_include_directories(litheview_core
@@ -189,6 +243,11 @@ if(LITHEVIEW_DISABLE_EXCEPTIONS_RTTI)
     endif()
 endif()
 
+# The headless platform: host builds only (src/platform/headless/CMakeLists.txt).
+if(NOT CMAKE_CROSSCOMPILING)
+    add_subdirectory(src/platform/headless)
+endif()
+
 set(litheview_generated_fonts_default OFF)
 if((LITHEVIEW_BUILD_RENDERING_FIXTURES AND litheview_resolved_demo_font_backend STREQUAL "GENERATED_SANS") OR
    (LITHEVIEW_BUILD_TESTS AND LITHEVIEW_BUILD_RENDERING_TESTS))
@@ -198,6 +257,20 @@ option(LITHEVIEW_BUILD_GENERATED_FONTS "Provide the optional LitheView::Generate
     ${litheview_generated_fonts_default})
 option(LITHEVIEW_BUILD_GENERATED_SANS20 "Provide the optional LitheView::GeneratedSans20 resources" OFF)
 option(LITHEVIEW_BUILD_GENERATED_SANS28 "Provide the optional LitheView::GeneratedSans28 resources" OFF)
+set(litheview_generated_terminal_default OFF)
+if(LITHEVIEW_BUILD_TESTS AND LITHEVIEW_BUILD_RENDERING_TESTS)
+    set(litheview_generated_terminal_default ON)
+endif()
+option(LITHEVIEW_BUILD_GENERATED_TERMINAL "Provide the optional LitheView::GeneratedTerminal resources"
+    ${litheview_generated_terminal_default})
+if(LITHEVIEW_BUILD_DESIGNER_PREVIEW)
+    # The preview draws a project's default face, so it links every built-in face. These are cheap
+    # tables, and the designer's face list (Designer.Core.Preview.BuiltInFaces) names all of them.
+    set(LITHEVIEW_BUILD_GENERATED_FONTS ON CACHE BOOL "Provide the optional LitheView::GeneratedFonts resources" FORCE)
+    set(LITHEVIEW_BUILD_GENERATED_SANS20 ON CACHE BOOL "Provide the optional LitheView::GeneratedSans20 resources" FORCE)
+    set(LITHEVIEW_BUILD_GENERATED_SANS28 ON CACHE BOOL "Provide the optional LitheView::GeneratedSans28 resources" FORCE)
+    set(LITHEVIEW_BUILD_GENERATED_TERMINAL ON CACHE BOOL "Provide the optional LitheView::GeneratedTerminal resources" FORCE)
+endif()
 add_subdirectory(resources/fonts)
 
 if((LITHEVIEW_BUILD_RENDERING_FIXTURES OR LITHEVIEW_BUILD_TESTS OR LITHEVIEW_BUILD_DESIGNER_PREVIEW)
@@ -214,7 +287,9 @@ if(LITHEVIEW_BUILD_DESIGNER_PREVIEW)
         src/designer_preview/preview.cpp)
     add_library(LitheView::DesignerPreview ALIAS litheview_designer_preview)
     target_compile_features(litheview_designer_preview PUBLIC cxx_std_23)
-    target_link_libraries(litheview_designer_preview PUBLIC LitheView::Core LitheView::CompactFont)
+    target_link_libraries(litheview_designer_preview PUBLIC LitheView::Core LitheView::CompactFont
+        LitheView::GeneratedFonts LitheView::GeneratedSans20 LitheView::GeneratedSans28
+        LitheView::GeneratedTerminal)
     target_include_directories(litheview_designer_preview PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
     litheview_configure_first_party_target(litheview_designer_preview)
@@ -226,6 +301,9 @@ if(LITHEVIEW_BUILD_DESIGNER_PREVIEW)
     target_link_libraries(litheview_designer_preview_worker PRIVATE
         LitheView::DesignerPreview)
     litheview_configure_first_party_target(litheview_designer_preview_worker)
+    litheview_allow_msvc_headers_without_exceptions(litheview_designer_preview_worker)
+    # <windows.h> must not define the min and max macros the standard library headers use.
+    target_compile_definitions(litheview_designer_preview_worker PRIVATE NOMINMAX)
 
     if(LITHEVIEW_BUILD_TESTS)
         add_executable(litheview_designer_preview_tests
@@ -233,6 +311,7 @@ if(LITHEVIEW_BUILD_DESIGNER_PREVIEW)
         target_link_libraries(litheview_designer_preview_tests PRIVATE
             LitheView::DesignerPreview)
         litheview_configure_first_party_target(litheview_designer_preview_tests)
+        litheview_allow_msvc_headers_without_exceptions(litheview_designer_preview_tests)
         add_test(NAME litheview_designer_preview_tests
             COMMAND litheview_designer_preview_tests)
     endif()
@@ -300,7 +379,30 @@ if(LITHEVIEW_BUILD_RENDERING_FIXTURES OR (LITHEVIEW_BUILD_TESTS AND LITHEVIEW_BU
     litheview_configure_first_party_target(litheview_generated_wheel_form_smoke)
 endif()
 
+if(LITHEVIEW_BUILD_PLATFORM_WIN32)
+    if(NOT WIN32)
+        message(FATAL_ERROR "LITHEVIEW_BUILD_PLATFORM_WIN32 needs a Windows target")
+    endif()
+    # Window layer (events, one fixed-size window over a DIB section) and the native runner that
+    # runs the user interface step from its window procedure. user32 and gdi32 travel with the
+    # archive. <windows.h> is configured here once so a consumer cannot disagree.
+    add_library(litheview_platform_win32 STATIC
+        src/platform/win32/event_queue.cpp
+        src/platform/win32/native_runner.cpp
+        src/platform/win32/translation.cpp
+        src/platform/win32/window.cpp)
+    add_library(LitheView::PlatformWin32 ALIAS litheview_platform_win32)
+    set_target_properties(litheview_platform_win32 PROPERTIES EXPORT_NAME PlatformWin32)
+    target_link_libraries(litheview_platform_win32 PUBLIC litheview_core user32 gdi32)
+    target_compile_definitions(litheview_platform_win32 PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
+    litheview_configure_first_party_target(litheview_platform_win32)
+endif()
+
 if(LITHEVIEW_BUILD_RENDERING_FIXTURES AND LITHEVIEW_BUILD_WIN32)
+    if(NOT TARGET LitheView::PlatformWin32)
+        message(FATAL_ERROR "The Win32 rendering fixtures run on LitheView::PlatformWin32: "
+            "set LITHEVIEW_BUILD_PLATFORM_WIN32=ON")
+    endif()
     add_subdirectory(tests/rendering/win32)
 endif()
 
@@ -324,6 +426,20 @@ if(LITHEVIEW_ENABLE_EMBEDDED_BUDGET_GATE AND
     # complete archive sum over c06b623 (Arm GCC 14.3.1). Unused control object
     # code is not a linked application requirement. Keep existing RAM ceilings.
     set(litheview_drop_down_text_allowance 5600)
+    # The telemetry views (plot, waterfall, axis, marker/range, meter) and the list view, with
+    # their XML reader and writer support, add 5,564 bytes to the complete Core archive over
+    # 58228a1 (Arm GCC 14.2): 4,758 in telemetry_views.cpp (its own object file), about 730 in the
+    # XML reader and writer (paid by any program that reads or writes XML layouts) and 76 in small
+    # control hooks. No Core object refers to the views, but a StaticLayout that does not name its
+    # kinds is AllWidgets and its build() refers to every kind: a program with the default layout
+    # pays for all of them, one that names its kinds (designer-generated forms do) does not.
+    # RAM is not covered by this allowance: StaticLayout<16> also grew from 1,884 to 1,948 bytes
+    # for every program, and its ceiling in memory_budget.cpp moved from 1,900 to 1,948.
+    set(litheview_telemetry_views_text_allowance 5600)
+    # The standard fixture uses the default all-kinds layout, so it carries the code for the six kinds
+    # added with the telemetry views: 2,820 bytes more in demo.cpp. A program that names its kinds does
+    # not pay this; the round fixture names its kinds (+6).
+    set(litheview_all_kinds_fixture_text_allowance 2900)
     # Packed-only Core configurations have no board/application fixture. Keep
     # their archive and stack checks independent of an application transport.
     if(NOT LITHEVIEW_BUILD_RENDERING_FIXTURES)
@@ -353,6 +469,12 @@ if(LITHEVIEW_ENABLE_EMBEDDED_BUDGET_GATE AND
     # evidence. Per-control RAM ceilings and application target budgets stay fixed.
     math(EXPR litheview_embedded_max_text_bytes
         "${litheview_embedded_max_text_bytes} + ${litheview_control_events_text_allowance} + ${litheview_text_events_text_allowance} + ${litheview_drop_down_text_allowance}")
+    if(NOT litheview_resolved_demo_font_backend STREQUAL "GENERATED_SANS")
+        # The compact-font ceilings were measured over by exactly this feature. The generated-font
+        # ceilings carry room for the larger font archive and still pass without it.
+        math(EXPR litheview_embedded_max_text_bytes
+            "${litheview_embedded_max_text_bytes} + ${litheview_telemetry_views_text_allowance} + ${litheview_all_kinds_fixture_text_allowance}")
+    endif()
     if(litheview_resolved_demo_animation_format STREQUAL "INDEXED4")
         # The 96x72, eight-frame indexed4 payload is 20,736 bytes larger than alpha1. Keep that
         # deliberate example-resource cost separate from the font/backend baseline instead of
@@ -402,7 +524,7 @@ if(LITHEVIEW_ENABLE_EMBEDDED_BUDGET_GATE AND
     # All profiles include the same Core event implementation in their archive sum.
     foreach(profile_budget IN ITEMS litheview_round_profile_max_text_bytes)
         math(EXPR ${profile_budget}
-            "${${profile_budget}} + ${litheview_control_events_text_allowance} + ${litheview_drop_down_text_allowance}")
+            "${${profile_budget}} + ${litheview_control_events_text_allowance} + ${litheview_drop_down_text_allowance} + ${litheview_telemetry_views_text_allowance}")
     endforeach()
 
     if(TARGET litheview_stm32u545_round_probe)
@@ -440,6 +562,12 @@ install(TARGETS litheview_core litheview_segments
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
+if(TARGET litheview_platform_win32)
+    install(TARGETS litheview_platform_win32
+        EXPORT LitheViewTargets
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+endif()
 install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 install(FILES
     ${CMAKE_CURRENT_BINARY_DIR}/generated/lithe/render_config.hpp

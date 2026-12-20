@@ -1,3 +1,10 @@
 # Upstream notices are hash-checked verbatim; preserve their line endings and whitespace.
 /licenses/*.txt -text -whitespace
 /LICENSE -text -whitespace
+
+# Golden frames: reference images are binary; the manifest is read by a script, so its line endings are fixed.
+/tests/golden-frames/*.png binary
+/tests/golden-frames/manifest.json text eol=lf
+
+# Headless goldens: checksum text read by the tests; LF everywhere so a Windows checkout reads the same bytes.
+/tests/headless-goldens/*.json text eol=lf

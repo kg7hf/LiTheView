@@ -29,8 +29,9 @@ std::optional<unsigned> parseSetpoint(std::string_view text) noexcept
         return std::nullopt;
     }
     unsigned value{0U};
-    const auto result = std::from_chars(text.data(), text.end(), value);
-    if (result.ec != std::errc{} || result.ptr != text.end() || value > 100U)
+    const char* const last = text.data() + text.size();
+    const auto result = std::from_chars(text.data(), last, value);
+    if (result.ec != std::errc{} || result.ptr != last || value > 100U)
     {
         return std::nullopt;
     }

@@ -3,9 +3,9 @@
 
 #include "Platform/Win32/front_panel.hpp"
 
-#include "Application/status.hpp"
 #include "front_panel_config.hpp"
 
+#include <atomic>
 #include <array>
 #include <cstdio>
 #include <wtypes.h>
@@ -40,6 +40,25 @@ struct FrontImage final
     }
 };
 FrontImage image;
+std::atomic<bool> heartbeatLed{};
+// UM2488 names the right-side user LEDs LD7 (green, PJ2) and LD6 (red, PI13).
+// These rectangles mark their lenses in this example's 1810 x 1326 board photo.
+constexpr Area greenLed{1737, 696, 22, 20};
+constexpr Area redLed{1737, 726, 22, 20};
+
+void paintLed(Gdiplus::Graphics& graphics, Area source, Gdiplus::Color color, bool enabled) noexcept
+{
+    if (!enabled)
+    {
+        return;
+    }
+    const auto lens = front::transform.toWindow(source);
+    Gdiplus::SolidBrush glow{Gdiplus::Color{96U, color.GetR(), color.GetG(), color.GetB()}};
+    Gdiplus::SolidBrush light{color};
+    graphics.FillEllipse(&glow, lens.x - 2, lens.y - 2, lens.width + 4, lens.height + 4);
+    graphics.FillEllipse(&light, lens.x, lens.y, lens.width, lens.height);
+}
+
 enum class Capture : std::uint8_t { none, display, userButton };
 Capture captured{};
 void cancelInput() noexcept
@@ -85,6 +104,11 @@ bool initializeFrontPanel() noexcept
            std::cmp_equal(image.bitmap->GetHeight(), front::transform.imageHeight);
 }
 
+void setHeartbeatLed(bool enabled) noexcept
+{
+    heartbeatLed.store(enabled, std::memory_order_relaxed);
+}
+
 Area windowArea() noexcept
 {
     return {0, 0, front::transform.windowWidth, front::transform.windowHeight};
@@ -112,6 +136,13 @@ bool paintWindow(HDC context) noexcept
             Gdiplus::Graphics graphics{context};
             drawn = graphics.DrawImage(&*image.bitmap, 0, 0, front::transform.windowWidth,
                                       front::transform.windowHeight) == Gdiplus::Ok;
+            if (drawn)
+            {
+                // CubeMX initializes PI13 low, leaving the red user LED on.
+                paintLed(graphics, redLed, Gdiplus::Color{255U, 224U, 48U, 42U}, true);
+                paintLed(graphics, greenLed, Gdiplus::Color{255U, 58U, 241U, 76U},
+                         heartbeatLed.load(std::memory_order_relaxed));
+            }
         }
         if (!RestoreDC(context, saved) || !drawn)
         {

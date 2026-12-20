@@ -9,6 +9,7 @@
 
 #include <array>
 #include <optional>
+#include <tuple>
 
 namespace ui
 {
@@ -231,7 +232,7 @@ std::expected<void, Error> initialize() noexcept
 
 void cancelInput(std::uint32_t now) noexcept
 {
-    (void)cancelTouch(now);
+    std::ignore = cancelTouch(now);
     cancelButton(now);
 }
 

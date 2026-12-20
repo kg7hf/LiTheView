@@ -217,6 +217,9 @@ CMake variables are not C++ preprocessor macros, but they still follow the namin
 - Expected failure must be represented explicitly with a status, a result type, or `std::expected`
   when supported by every selected standard library.
 - Do not ignore a `[[nodiscard]]` result without a documented reason.
+- One way to fail: an operation that can fail returns an error enum, never `bool`, and every error
+  enum type is `[[nodiscard]]` (`docs/COUNTDOWNS.md`). The check refuses a new bool-returning
+  mutator; the legacy ones are listed in `tools/bool-mutator-baseline.txt` and only come off it.
 - Assertions express programmer errors and invariants; they are not a substitute for validating XML,
   resources, touch coordinates, buffer sizes, or other external input.
 - An error path must leave the object in a valid, documented state.

@@ -1,0 +1,31 @@
+# Legacy bool-returning mutators, one per line: path | name | declaration.
+# A new fallible API returns an error enum, never bool (docs/COUNTDOWNS.md).
+# Lines may only be removed (fix the mutator, lower the ceiling), never added.
+include/lithe/application.hpp | cancelTransition | bool cancelTransition() noexcept
+include/lithe/application.hpp | pop | bool pop() noexcept
+include/lithe/application.hpp | popLayer | bool popLayer(SceneLayer requiredLayer, SceneTransitionSpec transition) noexcept
+include/lithe/application.hpp | popOverlay | bool popOverlay(SceneTransitionSpec transition = {}) noexcept
+include/lithe/application.hpp | popScene | bool popScene(SceneTransitionSpec transition = {}) noexcept
+include/lithe/application.hpp | push | bool push(ViewController& controller) noexcept
+include/lithe/application.hpp | pushLayer | bool pushLayer(ViewController& controller, SceneLayer layer, SceneTransitionSpec transition) noexcept
+include/lithe/application.hpp | pushOverlay | bool pushOverlay(ViewController& controller, SceneTransitionSpec transition = {}) noexcept
+include/lithe/application.hpp | pushScene | bool pushScene(ViewController& controller, SceneTransitionSpec transition = {}) noexcept
+include/lithe/controller.hpp | cancelCapture | bool cancelCapture() noexcept
+include/lithe/controller.hpp | cancelPointerCapture | bool cancelPointerCapture() noexcept
+include/lithe/controller.hpp | moveFocus | bool moveFocus(int direction) noexcept
+include/lithe/view.hpp | addSubview | bool addSubview(View& view) noexcept
+include/lithe/view.hpp | takeActionRequest | bool takeActionRequest() noexcept
+include/lithe/widgets.hpp | beginEdit | bool beginEdit() noexcept
+include/lithe/widgets.hpp | cancelEdit | bool cancelEdit() noexcept
+include/lithe/widgets.hpp | commitEdit | bool commitEdit() noexcept
+include/lithe/widgets.hpp | open | bool open() noexcept
+include/lithe/widgets.hpp | selectNext | bool selectNext() noexcept
+include/lithe/widgets.hpp | selectNext | bool selectNext() noexcept
+include/lithe/widgets.hpp | selectPrevious | bool selectPrevious() noexcept
+include/lithe/widgets.hpp | selectPrevious | bool selectPrevious() noexcept
+include/lithe/widgets.hpp | setSelected | bool setSelected(bool selected) noexcept
+include/lithe/widgets.hpp | setSelectedIndex | bool setSelectedIndex(std::size_t index) noexcept
+include/lithe/widgets.hpp | setSelectedIndex | bool setSelectedIndex(std::size_t index) noexcept
+include/lithe/widgets.hpp | setSelectedIndex | bool setSelectedIndex(std::size_t index) noexcept
+include/lithe/widgets.hpp | setText | bool setText(std::string_view text) noexcept
+include/lithe/widgets.hpp | startEdit | bool startEdit() noexcept

@@ -77,7 +77,7 @@ struct ModeSelection final
         {
             ViewSpec& spec = result[1U];
             spec.kind = ViewKind::dropDown;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00473526U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {20, 30, 180, 28};
@@ -89,7 +89,7 @@ struct ModeSelection final
         {
             ViewSpec& spec = result[2U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {240, 30, 180, 28};
             spec.text = "AUTO";

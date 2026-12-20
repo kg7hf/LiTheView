@@ -1,0 +1,10 @@
+{
+  "$schema": "../../schema/logical-input-configuration.schema.json",
+  "schemaVersion": 1,
+  "id": "litheview.input.keyboard",
+  "pointer": false,
+  "keys": true,
+  "text": true,
+  "encoder": false,
+  "select": true
+}

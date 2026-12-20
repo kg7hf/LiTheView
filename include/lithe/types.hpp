@@ -220,11 +220,11 @@ struct Color
 
     static constexpr Color fromLegacyValue(std::uint32_t value) noexcept
     {
+        const std::uint32_t opacity = detail::lowByte(value >> detail::kAlphaByteShift);
         return {detail::lowByte(value),
                 detail::lowByte(value >> detail::kGreenByteShift),
                 detail::lowByte(value >> detail::kRedByteShift),
-                detail::lowByte(detail::kMaximumChannelValue -
-                                detail::lowByte(value >> detail::kAlphaByteShift))};
+                detail::lowByte(detail::kMaximumChannelValue - opacity)};
     }
 
     static constexpr Color transparent() noexcept
@@ -234,15 +234,12 @@ struct Color
 
     constexpr Rgb565Pixel rgb565() const noexcept
     {
-        Rgb565Pixel encoded = red;
-        encoded &= detail::kRgb565RedStorageMask;
-        encoded <<= detail::kRgb565RedStorageShift;
-        Rgb565Pixel greenBits = green;
-        greenBits &= detail::kRgb565GreenStorageMask;
-        greenBits <<= detail::kRgb565GreenStorageShift;
-        Rgb565Pixel blueBits = blue;
-        blueBits >>= detail::kRgb565BlueStorageShift;
-        return encoded | greenBits | blueBits;
+        const std::uint32_t redBits = (std::uint32_t{red} & detail::kRgb565RedStorageMask)
+                                      << detail::kRgb565RedStorageShift;
+        const std::uint32_t greenBits = (std::uint32_t{green} & detail::kRgb565GreenStorageMask)
+                                        << detail::kRgb565GreenStorageShift;
+        const std::uint32_t blueBits = std::uint32_t{blue} >> detail::kRgb565BlueStorageShift;
+        return detail::lowHalfword(redBits | greenBits | blueBits);
     }
 
     constexpr std::uint32_t legacyValue() const noexcept
@@ -250,7 +247,8 @@ struct Color
         const std::uint32_t redChannel = red;
         const std::uint32_t greenChannel = green;
         const std::uint32_t blueChannel = blue;
-        const std::uint32_t inverseAlpha = detail::kMaximumChannelValue - alpha;
+        const std::uint32_t opacity = alpha;
+        const std::uint32_t inverseAlpha = detail::kMaximumChannelValue - opacity;
         return redChannel | (greenChannel << detail::kGreenByteShift) |
                (blueChannel << detail::kRedByteShift) | (inverseAlpha << detail::kAlphaByteShift);
     }
@@ -426,7 +424,9 @@ enum class Key : std::uint8_t
     left,
     right,
     select,
-    back
+    back,
+    tab,
+    backTab
 };
 
 enum class PointerPhase : std::uint8_t

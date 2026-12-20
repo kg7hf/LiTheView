@@ -18,14 +18,23 @@ extern "C" void appMain()
         starterAssert(__FILE__, __LINE__);
     }
     starter::status.ready.store(true, std::memory_order_release);
+    const auto ticksPerHalfPeriod = osKernelGetTickFreq() / 2U;
+    if (ticksPerHalfPeriod == 0U)
+    {
+        starterAssert(__FILE__, __LINE__);
+    }
+    const auto heartbeatStart = osKernelGetTickCount();
     for (;;)
     {
         if (!starter::ui::update())
         {
             starterAssert(__FILE__, __LINE__);
         }
-        const auto count = starter::status.heartbeats.fetch_add(1U, std::memory_order_relaxed);
-        starter::setHeartbeat((count / 50U) % 2U != 0U);
+        starter::status.heartbeats.fetch_add(1U, std::memory_order_relaxed);
+        // Frame presentation takes different time on the host and the board.
+        // Use elapsed RTOS ticks so both LEDs have a one-second full cycle.
+        const auto elapsed = osKernelGetTickCount() - heartbeatStart;
+        starter::setHeartbeat((elapsed / ticksPerHalfPeriod) % 2U != 0U);
         if (osDelay(10U) != osOK)
         {
             starterAssert(__FILE__, __LINE__);

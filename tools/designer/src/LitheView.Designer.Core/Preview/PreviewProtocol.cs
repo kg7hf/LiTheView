@@ -12,7 +12,7 @@ internal static class PreviewProtocol
     internal const ushort MajorVersion = 1;
     internal const ushort MinorVersion = 0;
     internal const int HeaderBytes = 28;
-    internal const int RenderFixedPayloadBytes = 52;
+    internal const int RenderFixedPayloadBytes = 56;
     internal const int InputBytes = 32;
     internal const int ResponseFixedPayloadBytes = 48;
     internal const int HelloPayloadBytes = 96;
@@ -111,6 +111,15 @@ internal static class PreviewProtocol
         {
             throw new ArgumentOutOfRangeException(nameof(request), "The snapshot exceeds the protocol limit.");
         }
+        byte[] encodedFace = [];
+        if (request.DefaultFace is not null)
+        {
+            encodedFace = StrictUtf8.GetBytes(request.DefaultFace);
+            if (encodedFace.Length is 0 or > PreviewLimits.MaximumFaceBytes)
+            {
+                throw new ArgumentOutOfRangeException(nameof(request), "The default face id is empty or exceeds the protocol limit.");
+            }
+        }
         IReadOnlyList<PreviewInput> inputs = request.Inputs ?? [];
         if (inputs.Count > PreviewLimits.MaximumInputs)
         {
@@ -122,7 +131,7 @@ internal static class PreviewProtocol
         }
 
         int payloadBytes = checked(
-            RenderFixedPayloadBytes + encodedName.Length + request.Snapshot.Length +
+            RenderFixedPayloadBytes + encodedName.Length + request.Snapshot.Length + encodedFace.Length +
             (inputs.Count * InputBytes));
         if (payloadBytes > MaximumControlPayloadBytes)
         {
@@ -142,12 +151,15 @@ internal static class PreviewProtocol
         BinaryPrimitives.WriteUInt32LittleEndian(destination[36..], checked((uint)encodedName.Length));
         BinaryPrimitives.WriteUInt32LittleEndian(destination[40..], checked((uint)request.Snapshot.Length));
         BinaryPrimitives.WriteUInt64LittleEndian(destination[44..], checked((ulong)pixelCapacity));
+        BinaryPrimitives.WriteUInt32LittleEndian(destination[52..], checked((uint)encodedFace.Length));
 
         int cursor = RenderFixedPayloadBytes;
         encodedName.CopyTo(destination[cursor..]);
         cursor += encodedName.Length;
         request.Snapshot.Span.CopyTo(destination[cursor..]);
         cursor += request.Snapshot.Length;
+        encodedFace.CopyTo(destination[cursor..]);
+        cursor += encodedFace.Length;
         foreach (PreviewInput input in inputs)
         {
             EncodeInput(destination[cursor..(cursor + InputBytes)], input);

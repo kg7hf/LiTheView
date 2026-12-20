@@ -78,7 +78,7 @@ struct SettingsMenu final
         {
             ViewSpec& spec = result[1U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {120, 20, 240, 40};
             spec.text = "SETTINGS";
@@ -87,7 +87,7 @@ struct SettingsMenu final
         {
             ViewSpec& spec = result[2U];
             spec.kind = ViewKind::button;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00805020U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {120, 80, 240, 48};
@@ -97,7 +97,7 @@ struct SettingsMenu final
         {
             ViewSpec& spec = result[3U];
             spec.kind = ViewKind::button;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00805020U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {120, 140, 240, 48};
@@ -107,7 +107,7 @@ struct SettingsMenu final
         {
             ViewSpec& spec = result[4U];
             spec.kind = ViewKind::button;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00805020U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {120, 200, 240, 48};

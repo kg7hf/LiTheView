@@ -12,7 +12,7 @@
 namespace lithe
 {
 
-enum class XmlWriteError : std::uint8_t
+enum class [[nodiscard]] XmlWriteError : std::uint8_t
 {
     none,
     empty,

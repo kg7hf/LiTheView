@@ -21,7 +21,7 @@
     }
   },
   "capacities": {
-    "maxChildrenPerView": 16,
+    "maxChildrenPerView": 128,
     "maxDamageRegions": 8,
     "maxControllerDepth": 8,
     "maxFocusableViews": 64

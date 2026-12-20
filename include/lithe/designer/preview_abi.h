@@ -27,14 +27,15 @@ extern "C"
      */
     // NOLINTBEGIN(cppcoreguidelines-macro-usage,performance-enum-size,readability-identifier-naming)
 
-#define LITHEVIEW_PREVIEW_ABI_VERSION 1U
+#define LITHEVIEW_PREVIEW_ABI_VERSION 2U
 #define LITHEVIEW_PREVIEW_SCHEMA_VERSION 1U
-#define LITHEVIEW_PREVIEW_MAX_VIEWS 64U
+#define LITHEVIEW_PREVIEW_MAX_VIEWS 256U
 #define LITHEVIEW_PREVIEW_MAX_INPUTS 64U
 #define LITHEVIEW_PREVIEW_MAX_DAMAGE_REGIONS 8U
 #define LITHEVIEW_PREVIEW_MAX_DIAGNOSTIC_BYTES 512U
 #define LITHEVIEW_PREVIEW_MAX_SNAPSHOT_BYTES 1048576U
 #define LITHEVIEW_PREVIEW_MAX_SURFACE_DIMENSION 4096U
+#define LITHEVIEW_PREVIEW_MAX_FACE_BYTES 64U
 
     typedef enum LitheViewPreviewStatus
     {
@@ -161,6 +162,13 @@ extern "C"
         size_t damage_capacity;
         char* diagnostic;
         size_t diagnostic_capacity;
+        /*
+         * Optional id of the built-in face every view without a face of its own is drawn with
+         * (for example "dejavu-sans-14"); not NUL-terminated. Null or zero size selects the 5x7
+         * compact face. The ids are those of Designer.Core.Preview.BuiltInFaces.
+         */
+        const char* default_face;
+        size_t default_face_size;
     } LitheViewPreviewRequest;
 
     typedef struct LitheViewPreviewResult

@@ -12,7 +12,7 @@ Checks: >
   -cppcoreguidelines-avoid-const-or-ref-data-members,
   -cppcoreguidelines-pro-bounds-constant-array-index,
 WarningsAsErrors: ''
-HeaderFilterRegex: '.*[\\/]LitheView[\\/](include|src|examples|tests)[\\/].*'
+HeaderFilterRegex: '.*[\\/](include|src|examples|tests)[\\/].*'
 ExcludeHeaderFilterRegex: '.*[\\/]examples[\\/]stm32h750b-dk[\\/](ft5336_conf|mt48lc4m32b2_conf|stm32h750b_discovery_conf|stm32h7xx_hal_conf)\.h$'
 FormatStyle: file
 CheckOptions:

@@ -136,7 +136,7 @@ struct ButtonVariants final
         {
             ViewSpec& spec = result[1U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {16, 12, 448, 24};
             spec.text = "BUTTON VARIANTS";
@@ -145,7 +145,7 @@ struct ButtonVariants final
             ViewSpec& spec = result[2U];
             spec.kind = ViewKind::button;
             spec.style.states = &kStateStyles[2U];
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00553a28U);
             spec.detail = "F1";
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
@@ -157,7 +157,7 @@ struct ButtonVariants final
             ViewSpec& spec = result[3U];
             spec.kind = ViewKind::button;
             spec.style.states = &kStateStyles[3U];
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00553a28U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {240, 48, 48, 40};
@@ -168,7 +168,7 @@ struct ButtonVariants final
             ViewSpec& spec = result[4U];
             spec.kind = ViewKind::button;
             spec.style.states = &kStateStyles[4U];
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00553a28U);
             spec.buttonBehavior = ButtonBehavior::toggle;
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
@@ -181,7 +181,7 @@ struct ButtonVariants final
             ViewSpec& spec = result[5U];
             spec.kind = ViewKind::button;
             spec.style.states = &kStateStyles[5U];
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00553a28U);
             spec.buttonBehavior = ButtonBehavior::toggle;
             spec.checked = true;
@@ -194,7 +194,7 @@ struct ButtonVariants final
             ViewSpec& spec = result[6U];
             spec.kind = ViewKind::button;
             spec.style.states = &kStateStyles[6U];
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00553a28U);
             spec.enabled = false;
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);

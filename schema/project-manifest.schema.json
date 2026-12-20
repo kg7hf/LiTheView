@@ -35,6 +35,26 @@
       "minLength": 1,
       "maxLength": 160
     },
+    "cppNamespace": {
+      "type": "string",
+      "pattern": "^[a-z](?:[a-z0-9]|_(?!_))*[a-z0-9]$|^[a-z]$",
+      "maxLength": 48,
+      "not": { "enum": ["lithe", "generated", "simulator", "assets", "std", "detail"] },
+      "description": "Optional C++ identity of this UI project. Generated code goes in lithe::generated::<name> and the build targets carry the name. Absent keeps the historical names."
+    },
+    "defaultFace": {
+      "enum": [
+        "font5x7",
+        "font5x7-bold",
+        "dejavu-sans-14",
+        "dejavu-sans-14-bold",
+        "dejavu-sans-20",
+        "dejavu-sans-20-bold",
+        "dejavu-sans-28",
+        "dejavu-sans-28-bold"
+      ],
+      "description": "Optional built-in face for every view without a face of its own, in the canvas and in the generated component."
+    },
     "schemaCompatibility": {
       "type": "object",
       "additionalProperties": false,

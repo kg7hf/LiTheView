@@ -78,7 +78,7 @@ struct VolumeMenu final
         {
             ViewSpec& spec = result[1U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {120, 12, 240, 36};
             spec.text = "VOLUME";
@@ -87,7 +87,7 @@ struct VolumeMenu final
         {
             ViewSpec& spec = result[2U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00303030U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {192, 52, 96, 30};
@@ -97,7 +97,7 @@ struct VolumeMenu final
         {
             ViewSpec& spec = result[3U];
             spec.kind = ViewKind::progress;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.accent = Color::fromLegacyValue(0x0030b080U);
             spec.style.background = Color::fromLegacyValue(0x00101010U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
@@ -107,7 +107,7 @@ struct VolumeMenu final
         {
             ViewSpec& spec = result[4U];
             spec.kind = ViewKind::button;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00805020U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {120, 132, 100, 44};
@@ -117,7 +117,7 @@ struct VolumeMenu final
         {
             ViewSpec& spec = result[5U];
             spec.kind = ViewKind::button;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00805020U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {260, 132, 100, 44};
@@ -127,7 +127,7 @@ struct VolumeMenu final
         {
             ViewSpec& spec = result[6U];
             spec.kind = ViewKind::button;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00805020U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {120, 190, 240, 40};
@@ -137,7 +137,7 @@ struct VolumeMenu final
         {
             ViewSpec& spec = result[7U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {90, 240, 300, 16};
             spec.text = "LEFT/RIGHT: LEVEL  UP/DOWN: FOCUS";

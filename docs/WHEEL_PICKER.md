@@ -139,7 +139,7 @@ The standalone designer validates and exports the same forms but receives no new
     ViewSpec& spec = result[4U];
     spec.kind = ViewKind::wheelPicker;
     spec.style.states = &kStateStyles[4U];
-    spec.parent = 0U;
+    spec.parent = std::uint16_t{0U};
     spec.style.accent = Color::fromLegacyValue(0x00df6c2dU);
     spec.style.background = Color::fromLegacyValue(0x00402818U);
     spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
@@ -153,6 +153,8 @@ The standalone designer validates and exports the same forms but receives no new
 }
 ```
 
+The generator writes the parent index as a 16-bit value, the type `ViewSpec::parent` holds.
+
 `ViewSpec::rowHeight` is one byte in padding that already existed after `buttonBehavior`, so
 `ViewSpec` stays 120 bytes.
 
@@ -163,7 +165,7 @@ The standalone designer validates and exports the same forms but receives no new
 | `View` | 80 (unchanged; `focusChanged()` is a virtual function, not a member) | 80 |
 | `WheelPickerView` | 108 | 112 |
 | `ViewSpec` | 120 (unchanged) | 124 |
-| `StaticLayout<16>` | 1,816 (unchanged; `AnimatedImageView` is still the largest member) | 1,900 |
+| `StaticLayout<16>` | 1,816 (unchanged; `AnimatedImageView` is still the largest member) | 1,948 (1,900 until the telemetry views) |
 
 Items are borrowed; the wheel owns no strings, timers, or heap storage. Item count, selection, the
 value saved when editing started, and the row height are bytes; the drag offset and press position

@@ -15,6 +15,7 @@
 
 // MinGW GDI+ requires PROPID from wtypes.h before its declarations.
 #include <gdiplus.h>
+#include <tuple>
 
 namespace starter::host
 {
@@ -118,7 +119,7 @@ bool paintWindow(HDC context) noexcept
         display.x, display.y, display.x + display.width, display.y + display.height);
     if (circle == nullptr)
     {
-        (void)RestoreDC(context, saved);
+        std::ignore = RestoreDC(context, saved);
         return false;
     }
     // Preserve the old display while repainting only the surrounding photo.
@@ -149,7 +150,7 @@ bool paintWindow(HDC context) noexcept
     {
         ok = false;
     }
-    (void)DeleteObject(circle);
+    std::ignore = DeleteObject(circle);
     return ok;
 }
 

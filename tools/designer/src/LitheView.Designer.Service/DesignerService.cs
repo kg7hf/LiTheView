@@ -376,7 +376,9 @@ internal sealed partial class DesignerService : IAsyncDisposable
         {
             throw new ServiceException("CatalogMismatch", "The configured project library does not match this designer service's catalog.");
         }
-        ComponentExportResult result = ComponentProjectExporter.Export(workspace, paths.ComponentDirectory);
+        ComponentExportResult result = parameters.AllScreens
+            ? ComponentProjectExporter.ExportAll(workspace, paths.ComponentDirectory)
+            : ComponentProjectExporter.Export(workspace, paths.ComponentDirectory);
         if (!result.IsValid)
         {
             throw new ServiceException("ExportFailed", Messages(result.Diagnostics));

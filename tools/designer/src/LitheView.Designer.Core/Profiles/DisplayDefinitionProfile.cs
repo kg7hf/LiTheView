@@ -126,6 +126,11 @@ public sealed record LogicalInputConfigurationProfile
     public required bool Text { get; init; }
     public required bool Encoder { get; init; }
     public required bool Select { get; init; }
+
+    // Optional and omitted from canonical JSON when false, so profiles written before the wheel
+    // existed keep their bytes and hashes.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Wheel { get; init; }
 }
 
 public sealed record LogicalInputConfigurationLoadResult

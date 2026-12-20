@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "lithe/designer/preview_abi.h"
+#include "lithe/detail/index.hpp"
 
 #include <algorithm>
 #include <array>
@@ -12,12 +13,16 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace
 {
 
 constexpr std::int32_t kWidth{64};
 constexpr std::int32_t kHeight{48};
+constexpr std::size_t kWidthSize{lithe::detail::nonnegativeSize(kWidth)};
+constexpr std::size_t kHeightSize{lithe::detail::nonnegativeSize(kHeight)};
 constexpr std::uint8_t kUnchangedFill{0xa5U};
 constexpr std::uint8_t kInvalidRequestFill{0x5aU};
 constexpr std::size_t kMaximumFrameBytes{static_cast<std::size_t>(kWidth) *
@@ -97,7 +102,8 @@ LitheViewPreviewResult renderSurface(const LitheViewPreviewSurface& surface,
                                      std::size_t pixelCapacity,
                                      std::span<const LitheViewPreviewInput> inputs,
                                      std::uint32_t flags,
-                                     std::string_view snapshot) noexcept
+                                     std::string_view snapshot,
+                                     std::string_view face = {}) noexcept
 {
     std::fill(gPixels.begin(), gPixels.end(), kUnchangedFill);
     std::fill(gDamage.begin(), gDamage.end(), LitheViewPreviewRect{});
@@ -116,7 +122,9 @@ LitheViewPreviewResult renderSurface(const LitheViewPreviewSurface& surface,
                                           gDamage.data(),
                                           gDamage.size(),
                                           gDiagnostic.data(),
-                                          gDiagnostic.size()};
+                                          gDiagnostic.size(),
+                                          face.empty() ? nullptr : face.data(),
+                                          face.size()};
     LitheViewPreviewResult result{};
     result.struct_size = sizeof(result);
     static_cast<void>(litheview_preview_render(&request, &result));
@@ -452,7 +460,9 @@ void testInputAndInvalidRequests(TestContext& context)
                                           gDamage.data(),
                                           gDamage.size(),
                                           gDiagnostic.data(),
-                                          gDiagnostic.size()};
+                                          gDiagnostic.size(),
+                                          nullptr,
+                                          0U};
     LitheViewPreviewResult result{};
     result.struct_size = sizeof(result);
     static_cast<void>(litheview_preview_render(&request, &result));
@@ -636,11 +646,11 @@ void testTelemetryPreview(TestContext& context)
     bool plotContent{false};
     bool axisContent{false};
     bool waterfallContent{false};
-    for (std::size_t y = 0U; y < std::size_t(kHeight); ++y)
+    for (std::size_t y = 0U; y < kHeightSize; ++y)
     {
-        for (std::size_t x = 0U; x < std::size_t(kWidth); ++x)
+        for (std::size_t x = 0U; x < kWidthSize; ++x)
         {
-            const std::size_t offset = (y * std::size_t(kWidth) + x) * 2U;
+            const std::size_t offset = (y * kWidthSize + x) * 2U;
             const bool lit = gPixels[offset] != 0U || gPixels[offset + 1U] != 0U;
             plotContent = plotContent || (y < 16U && lit);
             axisContent = axisContent || (y >= 16U && y < 28U && lit);
@@ -662,28 +672,201 @@ void testTelemetryPreview(TestContext& context)
                                     meterSnapshot);
     context.expect(meterStatus.status == LITHEVIEW_PREVIEW_STATUS_OK,
                    "calibrated meter renders through the real preview worker");
-    const std::size_t filledOffset = (5U * std::size_t(kWidth) + 10U) * 2U;
-    const std::size_t emptyOffset = (5U * std::size_t(kWidth) + 60U) * 2U;
+    const std::size_t filledOffset = (5U * kWidthSize + 10U) * 2U;
+    const std::size_t emptyOffset = (5U * kWidthSize + 60U) * 2U;
     context.expect((gPixels[filledOffset] != 0U || gPixels[filledOffset + 1U] != 0U) &&
                        gPixels[emptyOffset] == 0U && gPixels[emptyOffset + 1U] == 0U,
                    "preview meter shows a bounded synthetic reading and unfilled track");
 }
 
-void testDirectChildLimit(TestContext& context)
+std::string childPanel(std::size_t children)
 {
     std::string snapshot{"<panel frame=\"0,0,64,48\">"};
-    for (std::size_t index = 0U; index < 17U; ++index)
+    for (std::size_t index = 0U; index < children; ++index)
     {
         snapshot += "<label frame=\"0,0,8,8\" text=\"X\"/>";
     }
-    snapshot += "</panel>";
+    return snapshot + "</panel>";
+}
+
+void testDirectChildLimit(TestContext& context)
+{
+    // The portable child limit is 128 (C1). A panel of exactly that many renders, which the old
+    // limit of 16 refused; one more is refused with the actionable native layout message.
+    const auto atLimit = render(LITHEVIEW_PREVIEW_PIXEL_RGB565,
+                                LITHEVIEW_PREVIEW_SHAPE_RECTANGLE,
+                                LITHEVIEW_PREVIEW_QUANTIZATION_NATIVE,
+                                {},
+                                0U,
+                                childPanel(128U));
+    context.expect(atLimit.status == LITHEVIEW_PREVIEW_STATUS_OK,
+                   "a panel with 128 direct children renders under the raised child limit");
     const auto status = render(LITHEVIEW_PREVIEW_PIXEL_RGB565,
                                LITHEVIEW_PREVIEW_SHAPE_RECTANGLE,
-                               LITHEVIEW_PREVIEW_QUANTIZATION_NATIVE, {}, 0U, snapshot);
+                               LITHEVIEW_PREVIEW_QUANTIZATION_NATIVE,
+                               {},
+                               0U,
+                               childPanel(129U));
     context.expect(status.status == LITHEVIEW_PREVIEW_STATUS_INVALID_SNAPSHOT &&
-                       std::string_view{gDiagnostic.data()}.find("16 direct children") !=
+                       std::string_view{gDiagnostic.data()}.find("128 direct children") !=
                            std::string_view::npos,
                    "overfull panels report the actionable native layout limit");
+}
+
+// A label of the same text in every face: only the faces differ, so the frames must.
+constexpr std::string_view kFaceSnapshot =
+    "<panel frame=\"0,0,64,48\" backgroundColor=\"0x00223344\">"
+    "<label frame=\"2,2,60,40\" text=\"Hg\"/>"
+    "</panel>";
+
+struct FaceFrame
+{
+    std::uint32_t status{0U};
+    std::vector<std::uint8_t> pixels;
+};
+
+FaceFrame renderWithFace(std::string_view face)
+{
+    // Two bytes a pixel at the fixed 64-pixel test width.
+    constexpr std::uint32_t kStride{128U};
+    static_assert(kWidth == 64);
+    constexpr std::size_t kFrameBytes{kWidthSize * 2U * kHeightSize};
+    const LitheViewPreviewSurface surface{sizeof(LitheViewPreviewSurface),
+                                          LITHEVIEW_PREVIEW_PIXEL_RGB565,
+                                          LITHEVIEW_PREVIEW_SHAPE_RECTANGLE,
+                                          LITHEVIEW_PREVIEW_QUANTIZATION_NATIVE,
+                                          kWidth,
+                                          kHeight,
+                                          kStride,
+                                          0U};
+    FaceFrame frame{};
+    frame.status = renderSurface(surface, kFrameBytes, {}, 0U, kFaceSnapshot, face).status;
+    frame.pixels.resize(kFrameBytes);
+    std::copy_n(gPixels.begin(), kFrameBytes, frame.pixels.begin());
+    return frame;
+}
+
+void testDefaultFace(TestContext& context)
+{
+    const FaceFrame compact = renderWithFace({});
+    context.expect(compact.status == LITHEVIEW_PREVIEW_STATUS_OK,
+                   "an absent face draws the 5x7 face");
+    const FaceFrame named = renderWithFace("font5x7");
+    context.expect(named.status == LITHEVIEW_PREVIEW_STATUS_OK && named.pixels == compact.pixels,
+                   "naming the 5x7 face is the same as naming none");
+    constexpr std::array<std::string_view, 16> kOthers{"font5x7-bold",
+                                                       "dejavu-sans-14",
+                                                       "dejavu-sans-14-bold",
+                                                       "dejavu-sans-20",
+                                                       "dejavu-sans-20-bold",
+                                                       "dejavu-sans-28",
+                                                       "dejavu-sans-28-bold",
+                                                       "terminal-sans-11",
+                                                       "terminal-sans-11-bold",
+                                                       "terminal-sans-14",
+                                                       "terminal-sans-14-bold",
+                                                       "terminal-sans-17",
+                                                       "terminal-sans-17-bold",
+                                                       "terminal-sans-20",
+                                                       "terminal-sans-20-bold",
+                                                       "terminal-mono-14"};
+    // The terminal's 14 and 20 px faces use the same DejaVu rasters as the generated faces of that
+    // size (they add glyphs, not a different design), so they draw the same text the same way;
+    // every other face draws differently from all the faces before it.
+    constexpr std::array<std::pair<std::string_view, std::string_view>, 4> kTwins{
+        {{"terminal-sans-14", "dejavu-sans-14"},
+         {"terminal-sans-14-bold", "dejavu-sans-14-bold"},
+         {"terminal-sans-20", "dejavu-sans-20"},
+         {"terminal-sans-20-bold", "dejavu-sans-20-bold"}}};
+    std::vector<std::pair<std::string_view, std::vector<std::uint8_t>>> frames;
+    frames.emplace_back("font5x7", compact.pixels);
+    for (const std::string_view face : kOthers)
+    {
+        FaceFrame frame = renderWithFace(face);
+        context.expect(frame.status == LITHEVIEW_PREVIEW_STATUS_OK, "every built-in face renders");
+        const auto twin = std::find_if(kTwins.begin(),
+                                       kTwins.end(),
+                                       [face](const auto& entry)
+                                       {
+                                           return entry.first == face;
+                                       });
+        if (twin != kTwins.end())
+        {
+            const auto original = std::find_if(frames.begin(),
+                                               frames.end(),
+                                               [&twin](const auto& entry)
+                                               {
+                                                   return entry.first == twin->second;
+                                               });
+            context.expect(original != frames.end() && original->second == frame.pixels,
+                           "a terminal face shares the raster of the generated face of its size");
+        }
+        else
+        {
+            context.expect(std::none_of(frames.begin(),
+                                        frames.end(),
+                                        [&frame](const auto& entry)
+                                        {
+                                            return entry.second == frame.pixels;
+                                        }),
+                           "every other built-in face draws differently from the faces before it");
+        }
+        frames.emplace_back(face, std::move(frame.pixels));
+    }
+    const FaceFrame unknown = renderWithFace("comic-sans");
+    context.expect(unknown.status == LITHEVIEW_PREVIEW_STATUS_MISSING_RESOURCE &&
+                       std::string_view{gDiagnostic.data()}.find("LVPR1007") !=
+                           std::string_view::npos,
+                   "an unknown face fails with a missing-resource diagnostic");
+    const FaceFrame tooLong =
+        renderWithFace(std::string(LITHEVIEW_PREVIEW_MAX_FACE_BYTES + 1U, 'x'));
+    context.expect(tooLong.status == LITHEVIEW_PREVIEW_STATUS_INVALID_ARGUMENT,
+                   "an over-long face id is refused before any lookup");
+}
+
+// A panel tree that is wider than one panel may be: `groups` panels of `perGroup` labels each.
+std::string viewTree(std::size_t groups, std::size_t perGroup)
+{
+    std::string snapshot{"<panel frame=\"0,0,64,48\">"};
+    for (std::size_t group = 0U; group < groups; ++group)
+    {
+        snapshot += "<panel frame=\"0,0,64,48\">";
+        for (std::size_t index = 0U; index < perGroup; ++index)
+        {
+            snapshot += "<label frame=\"0,0,8,8\" text=\"X\"/>";
+        }
+        snapshot += "</panel>";
+    }
+    return snapshot + "</panel>";
+}
+
+void testViewLimit(TestContext& context)
+{
+    // The limit was 64 views; a screen of the terminal's size has well over a hundred.
+    static_assert(LITHEVIEW_PREVIEW_MAX_VIEWS == 256U);
+    const auto atLimit = render(LITHEVIEW_PREVIEW_PIXEL_RGB565,
+                                LITHEVIEW_PREVIEW_SHAPE_RECTANGLE,
+                                LITHEVIEW_PREVIEW_QUANTIZATION_NATIVE,
+                                {},
+                                0U,
+                                viewTree(15U, 15U));
+    context.expect(atLimit.status == LITHEVIEW_PREVIEW_STATUS_OK, "a screen of 241 views previews");
+    const auto full = render(LITHEVIEW_PREVIEW_PIXEL_RGB565,
+                             LITHEVIEW_PREVIEW_SHAPE_RECTANGLE,
+                             LITHEVIEW_PREVIEW_QUANTIZATION_NATIVE,
+                             {},
+                             0U,
+                             viewTree(15U, 16U));
+    context.expect(full.status == LITHEVIEW_PREVIEW_STATUS_OK,
+                   "a screen of exactly 256 views previews");
+    const auto over = render(LITHEVIEW_PREVIEW_PIXEL_RGB565,
+                             LITHEVIEW_PREVIEW_SHAPE_RECTANGLE,
+                             LITHEVIEW_PREVIEW_QUANTIZATION_NATIVE,
+                             {},
+                             0U,
+                             viewTree(16U, 16U));
+    context.expect(over.status == LITHEVIEW_PREVIEW_STATUS_INVALID_SNAPSHOT,
+                   "a screen of 273 views is refused, not truncated");
 }
 
 } // namespace
@@ -702,6 +885,8 @@ int main()
     testWheelPicker(context);
     testTelemetryPreview(context);
     testDirectChildLimit(context);
+    testDefaultFace(context);
+    testViewLimit(context);
     std::cout << "RESULT " << (context.failures == 0U ? "PASS" : "FAIL") << '\n';
     return context.failures == 0U ? 0 : 1;
 }

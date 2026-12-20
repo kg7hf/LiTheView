@@ -4,6 +4,9 @@
 #include "Tasks/UI/Generated/Home/product_config.hpp"
 #include "lithe/application.hpp"
 #include "lithe/tiled_renderer.hpp"
+
+#include <tuple>
+
 namespace menu
 {
 // First-display lesson: show whichever form the designer generated. Navigation
@@ -40,7 +43,7 @@ public:
         {
             return false;
         }
-        (void)mApplication.handleKey(key);
+        std::ignore = mApplication.handleKey(key);
         return true;
     }
     [[nodiscard]] bool pointer(const lithe::PointerEvent& event) noexcept
@@ -49,14 +52,14 @@ public:
         {
             return false;
         }
-        (void)mApplication.handlePointer(event);
+        std::ignore = mApplication.handlePointer(event);
         return true;
     }
     void cancelPointer() noexcept
     {
         if (auto* controller = mApplication.activeController(); controller != nullptr)
         {
-            (void)controller->cancelPointerCapture();
+            std::ignore = controller->cancelPointerCapture();
         }
     }
     [[nodiscard]] bool render() noexcept

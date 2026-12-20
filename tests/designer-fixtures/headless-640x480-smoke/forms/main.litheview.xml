@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--litheview-form schemaVersion="1" id="form.window" displayName="Window Form" surfaceProfileId="litheview.surface.stm32h750b-dk-rk043fn48h-rgb565"-->
+<!--litheview-action id="action.next" runtimeId="100" symbol="Next"-->
+<!--litheview-action id="action.previous" runtimeId="101" symbol="Previous"-->
+<!--litheview-binding id="binding.callsign" runtimeName="callsign" symbol="Callsign" kind="mutableText" capacityBytes="24"-->
+<!--litheview-component id="component.window.root" name="rootPanel"-->
+<panel frame="0,0,640,480" backgroundColor="0x00402818">
+  <!--litheview-component id="component.window.title" name="titleLabel"-->
+  <label frame="8,8,624,24" text="WINDOW 640 BY 480" textColor="0x00ffffff" backgroundColor="0x00553a28" />
+  <!--litheview-component id="component.window.callsign" name="callsignField"-->
+  <textfield frame="8,48,304,40" binding="callsign" placeholder="CALL SIGN" maxLength="23" />
+  <!--litheview-component id="component.window.next" name="nextButton"-->
+  <button frame="328,48,148,40" runtimeID="41" backgroundColor="0x00553a28" textColor="0x00ffffff" accentColor="0x00df6c2d" focusedBackgroundColor="0x00df6c2d" focusedForegroundColor="0x00ffffff" pressedBackgroundColor="0x00b35724" pressedForegroundColor="0x00ffffff" disabledBackgroundColor="0x00dcd4d0" disabledForegroundColor="0x00786f6a" text="NEXT" />
+  <!--litheview-component id="component.window.previous" name="previousButton"-->
+  <button frame="484,48,148,40" runtimeID="42" backgroundColor="0x00553a28" textColor="0x00ffffff" accentColor="0x00df6c2d" focusedBackgroundColor="0x00df6c2d" focusedForegroundColor="0x00ffffff" pressedBackgroundColor="0x00b35724" pressedForegroundColor="0x00ffffff" disabledBackgroundColor="0x00dcd4d0" disabledForegroundColor="0x00786f6a" text="PREVIOUS" />
+  <!--litheview-component id="component.window.softkeys" name="softkeyBar"-->
+  <softkey frame="0,448,640,32" left_text="PREVIOUS" right_text="NEXT" leftAction="101" rightAction="100" />
+</panel>

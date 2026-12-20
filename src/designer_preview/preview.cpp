@@ -4,6 +4,9 @@
 #include "lithe/application.hpp"
 #include "lithe/designer/generated_widget_metadata.hpp"
 #include "lithe/designer/preview_abi.h"
+#include "lithe/detail/index.hpp"
+#include "lithe/detail/number.hpp"
+#include "lithe/font.hpp"
 #include "lithe/layout.hpp"
 #include "lithe/pixel_format.hpp"
 #include "lithe/storage_layout.hpp"
@@ -21,11 +24,17 @@
 #include <limits>
 #include <span>
 #include <string_view>
+#include <tuple>
+
+using lithe::detail::nonnegativeSize;
+using lithe::detail::saturatingNarrow;
 
 namespace
 {
 
 static_assert(lithe::designer::kWidgetSchemaVersion == LITHEVIEW_PREVIEW_SCHEMA_VERSION);
+// The diagnostic for lithe::LayoutError::tooManyChildren names this limit.
+static_assert(lithe::config::kMaxChildren == 128U);
 
 constexpr std::size_t kAnimationFrameCapacity{256U};
 constexpr std::uint32_t kDiagnosticInvalidArgument{1001U};
@@ -46,8 +55,46 @@ constexpr std::uint8_t kMixedYellowGreen{128U};
 constexpr std::int32_t kPreviewTileHeight{8};
 constexpr std::size_t kMaximumTileWorkspaceBytes{LITHEVIEW_PREVIEW_MAX_SURFACE_DIMENSION *
                                                  static_cast<std::size_t>(kPreviewTileHeight) * 4U};
-constexpr std::size_t kPreviewBindingCapacity{64U};
+constexpr std::size_t kPreviewBindingCapacity{LITHEVIEW_PREVIEW_MAX_VIEWS};
 constexpr std::size_t kPreviewBindingBytes{256U};
+
+// The faces the library itself provides, under the ids the designer uses in manifests; the
+// designer lists the same ids in Designer.Core.Preview.BuiltInFaces. Nullptr means unknown.
+const lithe::Font* builtInFace(std::string_view id) noexcept
+{
+    struct Entry
+    {
+        std::string_view id;
+        const lithe::Font* face;
+    };
+    static const std::array<Entry, 17> kFaces{{
+        {"font5x7", &lithe::font5x7()},
+        {"font5x7-bold", &lithe::font5x7Bold()},
+        {"dejavu-sans-14", &lithe::generatedSans()},
+        {"dejavu-sans-14-bold", &lithe::generatedSansBold()},
+        {"dejavu-sans-20", &lithe::generatedSans20()},
+        {"dejavu-sans-20-bold", &lithe::generatedSans20Bold()},
+        {"dejavu-sans-28", &lithe::generatedSans28()},
+        {"dejavu-sans-28-bold", &lithe::generatedSans28Bold()},
+        {"terminal-sans-11", &lithe::terminalSans11()},
+        {"terminal-sans-11-bold", &lithe::terminalSans11Bold()},
+        {"terminal-sans-14", &lithe::terminalSans14()},
+        {"terminal-sans-14-bold", &lithe::terminalSans14Bold()},
+        {"terminal-sans-17", &lithe::terminalSans17()},
+        {"terminal-sans-17-bold", &lithe::terminalSans17Bold()},
+        {"terminal-sans-20", &lithe::terminalSans20()},
+        {"terminal-sans-20-bold", &lithe::terminalSans20Bold()},
+        {"terminal-mono-14", &lithe::terminalMono14()},
+    }};
+    for (const Entry& entry : kFaces)
+    {
+        if (entry.id == id)
+        {
+            return entry.face;
+        }
+    }
+    return nullptr;
+}
 
 class PreviewResources final : public lithe::ResourceProvider
 {
@@ -55,6 +102,11 @@ public:
     const lithe::Bitmap* bitmap([[maybe_unused]] std::string_view name) const noexcept override
     {
         return nullptr;
+    }
+
+    const lithe::Font* font(std::string_view name) const noexcept override
+    {
+        return builtInFace(name);
     }
 
     lithe::MutableTextBuffer textBuffer(std::string_view name) const noexcept override
@@ -239,6 +291,68 @@ LitheViewPreviewStatus fail(const LitheViewPreviewRequest& request,
     result.diagnostic_code = diagnosticCode;
     writeDiagnostic(request, message);
     return status;
+}
+
+// Why a request stops: the status, the diagnostic code and the message the designer shows.
+struct Failure
+{
+    LitheViewPreviewStatus status{LITHEVIEW_PREVIEW_STATUS_OK};
+    std::uint32_t code{0U};
+    std::string_view message;
+};
+
+// What a request's default face resolves to: a face, or why there is none.
+struct FaceChoice
+{
+    const lithe::Font* font{nullptr};
+    Failure failure;
+};
+
+// An absent face is the 5x7 face. A face is a bounded, non-empty id naming one of the built-in
+// faces.
+FaceChoice chooseFace(const LitheViewPreviewRequest& request) noexcept
+{
+    if ((request.default_face == nullptr) != (request.default_face_size == 0U) ||
+        request.default_face_size > LITHEVIEW_PREVIEW_MAX_FACE_BYTES)
+    {
+        return {nullptr,
+                {LITHEVIEW_PREVIEW_STATUS_INVALID_ARGUMENT,
+                 kDiagnosticInvalidArgument,
+                 "LVPR1001: the default face must be a bounded, non-empty id or absent"}};
+    }
+    if (request.default_face == nullptr)
+    {
+        return {&lithe::font5x7(), {}};
+    }
+    const lithe::Font* face = builtInFace({request.default_face, request.default_face_size});
+    if (face == nullptr)
+    {
+        return {nullptr,
+                {LITHEVIEW_PREVIEW_STATUS_MISSING_RESOURCE,
+                 kDiagnosticMissingResource,
+                 "LVPR1007: the default face is not one of the preview's built-in faces"}};
+    }
+    return {face, {}};
+}
+
+// Why a layout could not be built, as the diagnostic the designer shows.
+Failure layoutFailure(lithe::LayoutError error) noexcept
+{
+    switch (error)
+    {
+    case lithe::LayoutError::missingResource:
+        return {LITHEVIEW_PREVIEW_STATUS_MISSING_RESOURCE,
+                kDiagnosticMissingResource,
+                "LVPR1007: snapshot references an unavailable preview resource"};
+    case lithe::LayoutError::tooManyChildren:
+        return {LITHEVIEW_PREVIEW_STATUS_INVALID_SNAPSHOT,
+                kDiagnosticInvalidSnapshot,
+                "LVPR1006: a view has more than 128 direct children; group widgets in panels"};
+    default:
+        return {LITHEVIEW_PREVIEW_STATUS_INVALID_SNAPSHOT,
+                kDiagnosticInvalidSnapshot,
+                "LVPR1006: snapshot could not build a bounded static layout"};
+    }
 }
 
 // Logical extents follow the core storage rules: stride advances one storage-block row and a
@@ -696,6 +810,16 @@ litheview_preview_render(const LitheViewPreviewRequest* request, LitheViewPrevie
                     "LVPR1009: caller-owned pixel or damage storage is too small");
     }
 
+    const FaceChoice defaultFace = chooseFace(*request);
+    if (defaultFace.font == nullptr)
+    {
+        return fail(*request,
+                    *result,
+                    defaultFace.failure.status,
+                    defaultFace.failure.code,
+                    defaultFace.failure.message);
+    }
+
     const std::string_view xml{std::bit_cast<const char*>(request->snapshot),
                                request->snapshot_size};
     std::array<lithe::ViewSpec, LITHEVIEW_PREVIEW_MAX_VIEWS> specs{};
@@ -728,23 +852,13 @@ litheview_preview_render(const LitheViewPreviewRequest* request, LitheViewPrevie
     PreviewResources resources{};
     const lithe::LayoutResult built = layout.build(
         parsedSpecs,
-        lithe::font5x7(),
+        *defaultFace.font,
         &resources,
         std::span<const std::string_view>{animationFrames.data(), parsed.animationFrameCount});
     if (!built)
     {
-        const bool missing = built.error == lithe::LayoutError::missingResource;
-        const std::string_view layoutMessage =
-            built.error == lithe::LayoutError::tooManyChildren
-                ? "LVPR1006: a view has more than 16 direct children; group widgets in panels"
-                : "LVPR1006: snapshot could not build a bounded static layout";
-        return fail(*request,
-                    *result,
-                    missing ? LITHEVIEW_PREVIEW_STATUS_MISSING_RESOURCE
-                            : LITHEVIEW_PREVIEW_STATUS_INVALID_SNAPSHOT,
-                    missing ? kDiagnosticMissingResource : kDiagnosticInvalidSnapshot,
-                    missing ? "LVPR1007: snapshot references an unavailable preview resource"
-                            : layoutMessage);
+        const Failure why = layoutFailure(built.error);
+        return fail(*request, *result, why.status, why.code, why.message);
     }
 
     // Preview-only synthetic telemetry makes data widgets visible while editing.
@@ -770,7 +884,7 @@ litheview_preview_render(const LitheViewPreviewRequest* request, LitheViewPrevie
     {
         const std::int32_t peak = std::max(0, 180 - 12 * std::abs(column - 76));
         const std::int32_t level = std::min(255, 32 + (column * 17 % 24) + peak);
-        trace[std::size_t(column)] = std::uint16_t(level);
+        trace[nonnegativeSize(column)] = saturatingNarrow<std::uint16_t>(level);
     }
     static constexpr std::array<lithe::AxisTick, 3U> kPreviewAxisTicks{{
         {0U, "0"}, {32768U, "50"}, {65535U, "100"}}};
@@ -785,24 +899,24 @@ litheview_preview_render(const LitheViewPreviewRequest* request, LitheViewPrevie
     for (std::size_t index = 0U; index < parsed.nodeCount; ++index)
     {
         if (auto* axis = layout.at<lithe::AxisView>(index); axis != nullptr)
-            (void)axis->setTicks(kPreviewAxisTicks);
+            std::ignore = axis->setTicks(kPreviewAxisTicks);
         if (auto* overlay = layout.at<lithe::MarkerRangeView>(index); overlay != nullptr)
         {
-            (void)overlay->setRanges(kPreviewRanges);
-            (void)overlay->setMarkers(kPreviewMarkers);
+            std::ignore = overlay->setRanges(kPreviewRanges);
+            std::ignore = overlay->setMarkers(kPreviewMarkers);
         }
         if (auto* meter = layout.at<lithe::MeterView>(index); meter != nullptr)
         {
-            (void)meter->setScale(0, 100, kPreviewAxisTicks);
-            (void)meter->setZones(kPreviewMeterZones);
+            std::ignore = meter->setScale(0, 100, kPreviewAxisTicks);
+            std::ignore = meter->setZones(kPreviewMeterZones);
             meter->setReading(68);
         }
         if (auto* plot = layout.at<lithe::PlotView>(index); plot != nullptr)
         {
-            (void)plot->setSamples(trace);
-            (void)plot->setGrid(8U, 4U, lithe::Color::rgb(0x203c50U));
-            (void)plot->setCursor(std::size_t(kPreviewColumns / 2),
-                                  lithe::Color::rgb(0xd69b3fU));
+            std::ignore = plot->setSamples(trace);
+            std::ignore = plot->setGrid(8U, 4U, lithe::Color::rgb(0x203c50U));
+            std::ignore =
+                plot->setCursor(nonnegativeSize(kPreviewColumns / 2), lithe::Color::rgb(0xd69b3fU));
         }
         if (auto* waterfall = layout.at<lithe::WaterfallView>(index); waterfall != nullptr)
         {
@@ -814,10 +928,10 @@ litheview_preview_render(const LitheViewPreviewRequest* request, LitheViewPrevie
                 {
                     const std::int32_t line = (column + age * 3) % kPreviewColumns;
                     const std::int32_t streak = std::max(0, 190 - 14 * std::abs(line - 76));
-                    row[std::size_t(column)] =
-                        std::uint8_t(std::min(255, 24 + (column * 19 + age * 7) % 50 + streak));
+                    const auto shade = std::min(255, 24 + (column * 19 + age * 7) % 50 + streak);
+                    row[nonnegativeSize(column)] = saturatingNarrow<std::uint8_t>(shade);
                 }
-                (void)waterfall->pushRow(row);
+                std::ignore = waterfall->pushRow(row);
             }
         }
     }

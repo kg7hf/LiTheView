@@ -42,8 +42,8 @@ only); blank Windows CTest **1/1** and the blank STM32 build pass. Completed exe
 sources are retained in this application's ignored `build/load-tutorial-validation/Tasks/`.
 The board still runs the completed firmware, not the blank build. Completed simulator:
 `build/menu-validation/load-20261017/scroll-completed-l4r9/starter.exe` at the library
-checkout root, with its adjacent board-front.png. Existing idle I2C arbitration and
-transparent-sibling redraw issues remain open.
+checkout root, with its adjacent board-front.png. Existing idle I2C arbitration issue remains open;
+the transparent-sibling redraw issue was fixed in the core library after this pin (`6bb9046`).
 
 ## Load list owner validation (2026-10-17)
 
@@ -74,7 +74,7 @@ works, including its board-photo presentation.
   symbol, caption and status; separate Stop returns to STOPPED; Settings/Back retains state;
   and L4R9 joystick-center activates the focused control. This confirms physical playback
   interaction for the loaded firmware below.
-- Existing L4 idle I2C arbitration and transparent-sibling redraw issues remain open.
+- Existing L4 idle I2C arbitration issue remains open. The transparent-sibling redraw issue below is fixed in the core library and pinned by `tests/transparent_sibling_test.cpp`.
   The changing playback status label uses an opaque background.
 - All **331** inventoried original starter files in private/public checkouts are unchanged.
 
@@ -118,8 +118,9 @@ including `hardware-run/`, host/target logs and backups (local, ignored).
 The dynamic percentage label has an explicit opaque panel-colored background. A separate
 core issue was discovered with transparent sibling dirty regions: updating a transparent
 label can clip away an independently dirty adjacent progress bar. Reproduction details
-are retained in `transparent-sibling-repro.md` in that evidence directory; the core issue
-is not fixed by this example. Current Volume pixel checks pass with independent redraw regions.
+are retained in `transparent-sibling-repro.md` in that evidence directory. The core library fixed
+the issue in `6bb9046`, after this example's pin; the label background above is no longer needed
+for it. Current Volume pixel checks pass with independent redraw regions.
 
 Existing starter-1 work: all 331 inventoried private/public files unchanged.
 

@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <span>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 namespace
@@ -135,7 +136,7 @@ int main(int argc, char** argv)
     }
     for (int n = 0; n < 10; ++n)
     {
-        (void)application.key(lithe::Key::down);
+        std::ignore = application.key(lithe::Key::down);
     }
     if (!check(application.selectedEntry() == Id::factory && application.render(),
                "application scrolls past first viewport") ||
@@ -162,7 +163,7 @@ int main(int argc, char** argv)
     }
     for (int n = 0; n < 10; ++n)
     {
-        (void)form.controller()->handleKey(lithe::Key::down);
+        std::ignore = form.controller()->handleKey(lithe::Key::down);
     }
     if (!check(form.selectedEntry() == Id::factory && form.loadedEntry() == Id::sessionB &&
                    form.getEntryList()->firstVisibleIndex() == 5U,
@@ -210,7 +211,7 @@ int main(int argc, char** argv)
     }
     for (int n = 0; n < 7; ++n)
     {
-        (void)list.handleKey(lithe::Key::down);
+        std::ignore = list.handleKey(lithe::Key::down);
     }
     if (!check(list.selectedIndex() == 5U && list.firstVisibleIndex() == 3U &&
                    events.changes == 5U && events.activations == 0U,
@@ -218,7 +219,7 @@ int main(int argc, char** argv)
     {
         return 1;
     }
-    (void)list.handleKey(lithe::Key::up);
+    std::ignore = list.handleKey(lithe::Key::up);
     list.activate();
     if (!check(events.selected == 4U && events.activations == 1U, "scroll then activate"))
     {

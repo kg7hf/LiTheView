@@ -144,7 +144,8 @@ internal sealed class PreviewCanvas : Control
             _client ??= new PreviewWorkerClient(_workerPath);
             PreviewSurface surface = PreviewSurfaceFactory.Create(workspace.ResolvedProject.Display);
             PreviewFrame rendered = await _client.RenderAsync(
-                new PreviewRenderRequest(surface, snapshot.Utf8, RenderMode: PreviewRenderMode.FullFrame),
+                new PreviewRenderRequest(surface, snapshot.Utf8, RenderMode: PreviewRenderMode.FullFrame,
+                    DefaultFace: workspace.Manifest.DefaultFace),
                 RenderTimeout,
                 cancellationToken);
             if (rendered.Status != PreviewStatus.Ok)

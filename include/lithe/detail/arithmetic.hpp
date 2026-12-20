@@ -3,26 +3,18 @@
 
 #pragma once
 
+#include "lithe/detail/number.hpp"
+
 #include <cstdint>
 #include <limits>
 
 namespace lithe::detail
 {
 
+// Wide arithmetic returns to the 32-bit GUI geometry domain here, clamped to its range.
 constexpr std::int32_t saturatingInt32(std::int64_t value) noexcept
 {
-    constexpr std::int64_t minimum = std::numeric_limits<std::int32_t>::min();
-    constexpr std::int64_t maximum = std::numeric_limits<std::int32_t>::max();
-    if (value < minimum)
-    {
-        return std::numeric_limits<std::int32_t>::min();
-    }
-    if (value > maximum)
-    {
-        return std::numeric_limits<std::int32_t>::max();
-    }
-    // LITHEVIEW_CAST_BOUNDARY: range-checked wide arithmetic returns to GUI geometry storage.
-    return static_cast<std::int32_t>(value);
+    return saturatingNarrow<std::int32_t>(value);
 }
 
 constexpr std::int32_t saturatingAdd(std::int32_t left, std::int32_t right) noexcept

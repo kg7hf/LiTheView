@@ -58,6 +58,7 @@ internal static partial class Program
             await CheckNativeProjectCreationAsync(service, library, Path.Combine(directory, "native-application"), worker is not null).ConfigureAwait(false);
             await CheckInputConfigurationAsync(service, library, Path.Combine(directory, "input-application")).ConfigureAwait(false);
             await CheckProjectSetupAsync(service, Path.Combine(directory, "setup-application")).ConfigureAwait(false);
+            await CheckWindowTargetAsync(service, library, Path.Combine(directory, "window-application")).ConfigureAwait(false);
             await CheckMultiFormAsync(service, library, Path.Combine(directory, "multi-form")).ConfigureAwait(false);
             await CheckStreamingAsync(service).ConfigureAwait(false);
             CheckPixels();
@@ -789,13 +790,13 @@ internal static partial class Program
         string root = workspace.Form.Components.Single(item => item.ParentComponentId is null).ComponentId;
         string xml = original;
         int existing = workspace.Form.Components.Count(item => item.ParentComponentId == root);
-        for (int count = existing; count < 16; ++count)
+        for (int count = existing; count < 128; ++count)
         {
             ServiceResponse added = await RequestAsync(service, workspace, xml, "edit", new()
             {
                 Kind = "add", WidgetId = "lithe.widget.label", ParentId = root
             }).ConfigureAwait(false);
-            Require(added.Ok, "Filling a panel up to 16 direct children is valid.");
+            Require(added.Ok, "Filling a panel up to 128 direct children is valid.");
             xml = Result(added).GetProperty("xml").GetString()!;
         }
         foreach (string widgetId in new[] { "lithe.widget.plot", "lithe.widget.waterfall" })
@@ -805,7 +806,7 @@ internal static partial class Program
                 Kind = "add", WidgetId = widgetId, ParentId = root
             }).ConfigureAwait(false);
             Require(!refused.Ok && refused.Error?.Code == "InvalidEdit" &&
-                refused.Error.Message.Contains("maximum of 16 direct children", StringComparison.Ordinal),
+                refused.Error.Message.Contains("maximum of 128 direct children", StringComparison.Ordinal),
                 "A full panel must reject " + widgetId + " before invalidating the preview.");
         }
         string firstChild = workspace.Form.Components.First(item => item.ParentComponentId == root).ComponentId;
@@ -814,7 +815,7 @@ internal static partial class Program
             Kind = "duplicate", ComponentId = firstChild
         }).ConfigureAwait(false);
         Require(!duplicated.Ok && duplicated.Error?.Code == "InvalidEdit" &&
-            duplicated.Error.Message.Contains("maximum of 16 direct children", StringComparison.Ordinal),
+            duplicated.Error.Message.Contains("maximum of 128 direct children", StringComparison.Ordinal),
             "Duplicating into a full panel obeys the same child limit.");
         int closingPanel = xml.LastIndexOf("</panel>", StringComparison.Ordinal);
         string invalidXml = xml.Insert(closingPanel,

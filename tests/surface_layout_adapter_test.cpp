@@ -22,7 +22,7 @@ constexpr std::array<lithe::ViewSpec, 2U> fixture() noexcept
 {
     std::array<lithe::ViewSpec, 2U> specs{};
     specs[0].frame = {0, 0, 240, 240};
-    specs[1].parent = 0U;
+    specs[1].parent = std::uint16_t{0U};
     specs[1].kind = lithe::ViewKind::button;
     specs[1].frame = {80, 80, 80, 30};
     specs[1].text = "OK";

@@ -38,6 +38,7 @@ public static class DesignerProjectValidator
             AddError(diagnostics, "LVPM1403", "$", "Segmented fields require a version-4 project.");
         ValidateSchema(manifest, diagnostics);
         ValidateIdentity(manifest, diagnostics);
+        ValidateCodeIdentity(manifest, diagnostics);
         ValidateSchemaCompatibility(manifest, diagnostics);
         ValidateSurfaceReference(manifest, diagnostics);
         ValidateProductReferences(manifest, diagnostics);
@@ -62,6 +63,32 @@ public static class DesignerProjectValidator
         if (string.IsNullOrWhiteSpace(manifest.Schema))
         {
             AddError(diagnostics, "LVPM1002", "$.$schema", "The schema reference must not be empty.");
+        }
+    }
+
+    // Names that already mean something inside the generated code, or in the library it extends.
+    private static readonly string[] ReservedNamespaces = ["lithe", "generated", "simulator", "assets", "std", "detail"];
+
+    internal static bool IsValidCppNamespace(string? value) =>
+        value is { Length: > 0 and <= 48 } && value[0] is >= 'a' and <= 'z' &&
+        !value.Contains("__", StringComparison.Ordinal) && !value.EndsWith('_') &&
+        value.All(character => character is >= 'a' and <= 'z' or >= '0' and <= '9' or '_') &&
+        !ReservedNamespaces.Contains(value, StringComparer.Ordinal);
+
+    private static void ValidateCodeIdentity(
+        DesignerProjectManifest manifest,
+        List<ProfileDiagnostic> diagnostics)
+    {
+        if (manifest.CppNamespace is not null && !IsValidCppNamespace(manifest.CppNamespace))
+        {
+            AddError(diagnostics, "LVPM1110", "$.cppNamespace",
+                "The C++ namespace must be one lowercase identifier of letters, digits and single underscores, " +
+                "at most 48 characters, that is not lithe, generated, simulator, assets, std or detail.");
+        }
+        if (manifest.DefaultFace is not null && !Preview.BuiltInFaces.IsKnown(manifest.DefaultFace))
+        {
+            AddError(diagnostics, "LVPM1111", "$.defaultFace",
+                "The default face must be one of the built-in faces: " + string.Join(", ", Preview.BuiltInFaces.All.Select(item => item.Id)) + ".");
         }
     }
 

@@ -72,7 +72,7 @@ struct FirstDisplayMainForm final
         {
             ViewSpec& spec = result[1U];
             spec.kind = ViewKind::button;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00805020U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {140, 148, 200, 60};
@@ -81,7 +81,7 @@ struct FirstDisplayMainForm final
         {
             ViewSpec& spec = result[2U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {140, 64, 200, 60};
             spec.text = "ON";
@@ -90,7 +90,7 @@ struct FirstDisplayMainForm final
         {
             ViewSpec& spec = result[3U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {20, 224, 440, 28};
             spec.text = "PRESSES: 0";

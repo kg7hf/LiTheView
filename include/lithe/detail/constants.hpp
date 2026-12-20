@@ -15,6 +15,7 @@ inline constexpr std::size_t kIndexed4PixelsPerByte{2U};
 inline constexpr std::size_t kMaximumIndexed4PaletteEntries{16U};
 
 inline constexpr std::uint32_t kByteMask{0xffU};
+inline constexpr std::uint32_t kHalfwordMask{0xffffU};
 inline constexpr std::uint8_t kMaximumChannelValue{255U};
 inline constexpr std::uint32_t kRgbColorMask{0xffffffU};
 

@@ -9,27 +9,39 @@ namespace lithe
 namespace
 {
 
+// Focus direction a key requests: 1 forward, -1 backward, 0 none.
+int focusDirection(Key key) noexcept
+{
+    switch (key)
+    {
+    case Key::up:
+    case Key::left:
+    case Key::backTab:
+        return -1;
+    case Key::down:
+    case Key::right:
+    case Key::tab:
+        return 1;
+    case Key::select:
+    case Key::back:
+        break;
+    }
+    return 0;
+}
+
 View* nextFocusBranch(View& current, const View& root) noexcept
 {
     for (View* branch = &current; branch != &root;)
     {
-        View* const parent = branch->parent();
-        if (parent == nullptr)
+        if (View* const sibling = branch->nextSibling())
+        {
+            return sibling;
+        }
+        branch = branch->parent();
+        if (branch == nullptr)
         {
             return nullptr;
         }
-        for (std::size_t index = 0U; index < parent->subviewCount(); ++index)
-        {
-            if (parent->subview(index) == branch)
-            {
-                if (View* sibling = parent->subview(index + 1U))
-                {
-                    return sibling;
-                }
-                break;
-            }
-        }
-        branch = parent;
     }
     return nullptr;
 }
@@ -261,6 +273,43 @@ bool ViewController::moveFocus(int direction) noexcept
     return true;
 }
 
+FocusResult ViewController::stepFocus(int direction) noexcept
+{
+    if (mDispatching)
+    {
+        return FocusResult::busy;
+    }
+    const DispatchGuard dispatch{*this};
+    clearInvalidFocus();
+    return moveFocus(direction) ? FocusResult::focused : FocusResult::nothingFocusable;
+}
+
+FocusResult ViewController::focusNext() noexcept
+{
+    return stepFocus(1);
+}
+
+FocusResult ViewController::focusPrevious() noexcept
+{
+    return stepFocus(-1);
+}
+
+FocusResult ViewController::focus(View& view) noexcept
+{
+    if (mDispatching)
+    {
+        return FocusResult::busy;
+    }
+    if (!focusEligible(view))
+    {
+        return FocusResult::notFocusable;
+    }
+    const DispatchGuard dispatch{*this};
+    cancelCapture();
+    setFocus(&view);
+    return FocusResult::focused;
+}
+
 bool ViewController::handleKey(Key key) noexcept
 {
     if (mDispatching)
@@ -282,36 +331,31 @@ bool ViewController::handleKey(Key key) noexcept
         }
         return true;
     }
-    switch (key)
+    if (const int direction = focusDirection(key); direction != 0)
     {
-    case Key::up:
-    case Key::left:
-        return moveFocus(-1);
-    case Key::down:
-    case Key::right:
-        return moveFocus(1);
-    case Key::select:
-        if (target != nullptr)
+        return moveFocus(direction);
+    }
+    if (key == Key::select)
+    {
+        if (target == nullptr)
         {
-            dispatchTo(*target,
-                       [&]() noexcept
-                       {
-                           target->activate();
-                       });
-            if (mDelegate != nullptr)
-            {
-                mDelegate->onControlAction(*this, *target);
-            }
-            return true;
+            return false;
         }
-        return false;
-    case Key::back:
+        dispatchTo(*target,
+                   [&]() noexcept
+                   {
+                       target->activate();
+                   });
         if (mDelegate != nullptr)
         {
-            mDelegate->onBack(*this);
-            return true;
+            mDelegate->onControlAction(*this, *target);
         }
-        return false;
+        return true;
+    }
+    if (key == Key::back && mDelegate != nullptr)
+    {
+        mDelegate->onBack(*this);
+        return true;
     }
     return false;
 }

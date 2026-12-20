@@ -41,11 +41,11 @@ constexpr std::array<lithe::ViewSpec, 4U> handwrittenViews() noexcept
     result[0].frame = {0, 0, kExpected.logicalSize.width, kExpected.logicalSize.height};
     result[0].style.background = lithe::Color::rgb(0x000000U);
     result[1].kind = lithe::ViewKind::image;
-    result[1].parent = 0U;
+    result[1].parent = std::uint16_t{0U};
     result[1].frame = {48, 48, 96, 72};
     result[1].resource = "gallop-icon";
     result[2].kind = lithe::ViewKind::button;
-    result[2].parent = 0U;
+    result[2].parent = std::uint16_t{0U};
     result[2].id = 10U;
     result[2].frame = {48, 136, 56, 28};
     result[2].text = "PREV";

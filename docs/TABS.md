@@ -138,7 +138,7 @@ The standalone designer validates and exports the same forms but receives no new
     ViewSpec& spec = result[1U];
     spec.kind = ViewKind::tabView;
     spec.style.states = &kStateStyles[1U];
-    spec.parent = 0U;
+    spec.parent = std::uint16_t{0U};
     spec.style.background = Color::fromLegacyValue(0x00402818U);
     spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
     spec.frame = {8, 8, 464, 212};
@@ -147,6 +147,8 @@ The standalone designer validates and exports the same forms but receives no new
     spec.tabHeight = 32U;
 }
 ```
+
+The generator writes the parent index as a 16-bit value, the type `ViewSpec::parent` holds.
 
 `ViewSpec::tabHeight` uses padding that already existed after `selectedIndex`, so `ViewSpec` stays
 120 bytes. `StaticLayout::build()` calls `TabView::syncPages()` after every child is attached.
@@ -159,7 +161,7 @@ The standalone designer validates and exports the same forms but receives no new
 | `TabBarView` | 96 | 112 |
 | `TabView` | 100 | 112 |
 | `ViewSpec` | 120 (unchanged) | 124 |
-| `StaticLayout<16>` | 1,816 (unchanged; `AnimatedImageView` is still the largest member) | 1,900 |
+| `StaticLayout<16>` | 1,816 (unchanged; `AnimatedImageView` is still the largest member) | 1,948 (1,900 until the telemetry views) |
 
 Titles are borrowed; tab widgets own no strings, pages, timers, or heap storage. Tab count,
 selection, and the pressed tab are bytes. Parsing, layout, input, and rendering allocate nothing.

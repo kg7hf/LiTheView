@@ -20,7 +20,7 @@ int main()
     const lithe::GeneratedFont font{kFontData};
     std::array<lithe::ViewSpec, 2U> specs{};
     specs[0].frame = {0, 0, 8, 8};
-    specs[1].parent = 0U;
+    specs[1].parent = std::uint16_t{0U};
     specs[1].kind = lithe::ViewKind::label;
     specs[1].frame = {0, 0, 8, 8};
     specs[1].text = "A";

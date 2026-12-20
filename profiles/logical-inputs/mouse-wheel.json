@@ -1,0 +1,11 @@
+{
+  "$schema": "../../schema/logical-input-configuration.schema.json",
+  "schemaVersion": 1,
+  "id": "litheview.input.mouse-wheel",
+  "pointer": true,
+  "keys": false,
+  "text": false,
+  "encoder": false,
+  "select": true,
+  "wheel": true
+}

@@ -14,6 +14,12 @@ namespace lithe
 
 // A sink must consume or copy the tile before writeTile() returns. This keeps
 // ownership of the reusable render buffer with the caller.
+//
+// endFrame(true) ends a complete frame; its return value reports whether the sink accepted the
+// whole frame. endFrame(false) abandons a frame the renderer could not finish; it is called once,
+// after the failure, and its return value says only whether the sink could close the frame. A
+// sink that returns false from endFrame(false) makes render() report sinkEndFailed in place of the
+// failure that caused the abandonment, so return true when the abandonment itself was handled.
 class TileSink
 {
 public:
@@ -30,7 +36,7 @@ public:
     virtual bool endFrame(bool complete) noexcept = 0;
 };
 
-enum class TileRenderError : std::uint8_t
+enum class [[nodiscard]] TileRenderError : std::uint8_t
 {
     none,
     invalidArgument,
@@ -62,6 +68,9 @@ struct TileRenderResult
 class TiledRenderer final
 {
 public:
+    // Every tile is a forced render of the active scenes: the views' dirty state is consumed, so
+    // a later Application::render() has nothing left to draw until something is invalidated. A
+    // product that sends frames to a display and to a tiled sink uses one path per frame.
     // workspace.width/height select the maximum tile dimensions. Its origin is
     // ignored. Frame and workspace extents must contain complete storage blocks.
     // Tiles at the right and bottom edge can be smaller. Each published tile

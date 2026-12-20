@@ -1,0 +1,87 @@
+name: LitheView coverage report
+
+# Line coverage of the host build, measured on the Linux runner, with no threshold: the log ends with
+# a line summary per directory (tools/ci/coverage_summary.py). It is a report, not a gate, so it is not
+# a job of conformance.yml, which `Merge gate` waits for. It runs every night, and on a pull request
+# only when that pull request changes this file or a script it runs (the paths below, which the workflow
+# checker pins), so no other pull request waits for a Debug build that runs every test. Same rules as conformance.yml (tools/ci/check_workflows.py
+# treats this file as the one advisory workflow): self-hosted Linux runner only, no artifact, no cache,
+# no tool installed by a job, nothing allowed to fail silently. The job fails on a configure, build or
+# ctest failure, and on a measurement that finds nothing; never on a coverage number. There is no manual trigger.
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  pull_request:
+    paths:
+      - .github/workflows/coverage.yml
+      - tools/ci/coverage_summary.py
+      - tools/ci/check_runner_tools.py
+      - tools/ci/ci_logs.py
+      - tools/ci/run_logged.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: litheview-coverage-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  coverage-linux:
+    name: Linux line coverage (report, no threshold)
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: [self-hosted, Linux, X64, litheview-linux]
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Check runner tools
+        run: |
+          PY=$(command -v python3 || command -v python) || { echo "MISSING python3 on this runner"; exit 1; }
+          echo "PY=$PY" >> "$GITHUB_ENV"
+          # The image names its compiler g++-14 / gcc-14, and its coverage tool gcov-14: use the matching ones.
+          CXX=$(command -v g++-14 || command -v g++ || true)
+          CC=$(command -v gcc-14 || command -v gcc || true)
+          GCOV=$(command -v gcov-14 || command -v gcov || true)
+          export CXX CC GCOV
+          echo "CXX=$CXX" >> "$GITHUB_ENV"
+          echo "CC=$CC" >> "$GITHUB_ENV"
+          echo "GCOV=$GCOV" >> "$GITHUB_ENV"
+          echo "BUILD_JOBS=$("$PY" tools/ci/check_runner_tools.py --jobs)" >> "$GITHUB_ENV"
+          "$PY" tools/ci/check_runner_tools.py coverage
+
+      - name: Keep full logs outside the checkout
+        run: >-
+          "$PY" tools/ci/ci_logs.py --root "$GITHUB_WORKSPACE/../ci-logs"
+          --run "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --job "${{ github.job }}" >> "$GITHUB_ENV"
+
+      - name: Configure with coverage instrumentation
+        run: >-
+          "$PY" tools/ci/run_logged.py --name configure --log build/ci-logs/configure.log --
+          cmake --fresh -S . -B build/coverage -G Ninja
+          -DCMAKE_BUILD_TYPE=Debug
+          "-DCMAKE_C_FLAGS=--coverage"
+          "-DCMAKE_CXX_FLAGS=--coverage"
+          -DLITHEVIEW_BUILD_WIN32=OFF
+          -DLITHEVIEW_BUILD_TESTS=ON
+          -DLITHEVIEW_WARNINGS_AS_ERRORS=ON
+
+      - name: Build
+        run: >-
+          "$PY" tools/ci/run_logged.py --name build --log build/ci-logs/build.log --ok-tail 1 --
+          cmake --build build/coverage --parallel "$BUILD_JOBS"
+
+      - name: Test
+        run: >-
+          "$PY" tools/ci/run_logged.py --name ctest --log build/ci-logs/ctest.log --ok-tail 3 --
+          ctest --test-dir build/coverage --output-on-failure --no-tests=error
+
+      - name: Line coverage by directory
+        run: >-
+          "$PY" tools/ci/coverage_summary.py --build build/coverage --root "$GITHUB_WORKSPACE" --gcov "$GCOV"

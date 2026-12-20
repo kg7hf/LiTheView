@@ -393,6 +393,44 @@ geometry/colors, resolves resources/actions/bindings/themes, emits consecutive a
 rejects unsupported XML behavior. It then parses its output in strict mode and compares the resulting
 typed document with the source.
 
+### The windowed target: catalogue inputs, project namespace, default face
+
+`profiles/logical-inputs/` is the logical-input catalogue. Besides the four presets the wizard has always
+offered, it holds `keyboard` (keys, text, select) and `mouse-wheel` (pointer, select and a wheel). The wheel
+is an optional boolean in the logical-input schema, omitted from canonical JSON when false, so every profile
+written before it keeps its bytes and hash. `project.options` returns the catalogue as `inputCatalog`;
+`project.create` and `project.input` accept a catalogue id as the input choice, and an id that is neither a
+preset nor in the catalogue is refused (`InvalidInput`). `profiles/display-surfaces/` and
+`profiles/display-definitions/` carry a 640 by 480 `window-640x480-xrgb8888` entry for a desktop window.
+The C++ `LogicalInputConfiguration` has no wheel field yet, so generated `kInput` does not carry it; the
+wheel is recorded in the project's locked snapshot and waits for the core to model it.
+
+Two optional manifest fields name a project's code identity (neither changes the schema version):
+
+- `cppNamespace` is one lowercase identifier (letters, digits, single underscores, at most 48 characters;
+  not `lithe`, `generated`, `simulator`, `assets`, `std` or `detail`; LVPM1110). Generated code moves from
+  `lithe::generated` into `lithe::generated::<ns>`, the aliases into `lithe::simulator::<ns>::<Screen>`.
+  A project that names a namespace always gives each screen its own directory and its own CMake target,
+  `litheview_<ns>_<Screen>`, and Generate UI writes one project target, `litheview_ui_<ns>` (alias
+  `LitheView::Ui::<ns>`), in a `CMakeLists.txt` next to the screen directories. An application links that one
+  target. The index lists every screen of the project, so it has the same bytes whichever screen was
+  generated last, and its configure step stops when a listed screen has not been generated. It never
+  overwrites a `CMakeLists.txt` it does not own, and refuses before any screen is written. The service's
+  `export` takes `allScreens` to generate every screen in one call (`ComponentProjectExporter.ExportAll`).
+  A project without `cppNamespace` generates exactly what it did before.
+- `defaultFace` names a built-in face (`BuiltInFaces`: `font5x7`, `font5x7-bold`, `dejavu-sans-14`,
+  `dejavu-sans-20`, `dejavu-sans-28` and their `-bold` forms, and the terminal's `terminal-sans-11`, `-14`, `-17`,
+  `-20` with their `-bold` forms and `terminal-mono-14`; LVPM1111). The canvas draws every view that has
+  no face of its own with it (preview ABI 2, below), and the generated `product_config.hpp` gains
+  `defaultFont()` and links the face's CMake target. A new face needs an entry in `BuiltInFaces.cs` and in the
+  worker's `builtInFace()` table.
+
+The input contract is checked where the application is built. Generated `product_config.hpp` holds the
+requirements the form needs (activation, navigation, text) and `static_assert`s them against the project's
+own locked input. A target that declares the input it really provides checks the same requirements with
+`static_assert(kTargetProvidesInput<kTargetInput>)`, so a form that needs a keyboard cannot be built for a
+target that has none.
+
 ### Deterministic C++
 
 Parser-free export produces C++23 Allman-style immutable strings, animation-frame name arrays,
@@ -491,6 +529,16 @@ extents, short strides and insufficient buffers fail closed. The editor's displa
 only at the final presentation boundary (`PreviewPresentation`), one pixel per emitter level: an R2
 surface is shown at its own 512 by 384 size, a 256 by 192 cell surface at 512 by 384. The service's
 render response reports that image size, and the VS Code canvas scales it to the logical stage.
+
+Preview ABI 2 (`LITHEVIEW_PREVIEW_ABI_VERSION`) adds the default face to the render request: a face id of at
+most 64 bytes (`LITHEVIEW_PREVIEW_MAX_FACE_BYTES`) after the snapshot in the worker payload, and the fixed
+payload grows from 52 to 56 bytes. An absent face is the 5x7 face; a face the worker does not know fails with
+`LVPR1007` instead of drawing another. The preview limit is 256 views (`LITHEVIEW_PREVIEW_MAX_VIEWS`, up from
+64) for the layout, the state styles and the text bindings; a screen over it is refused, not truncated. The
+portable child limit is 128 (`lithe::config::kMaxChildren`, which the designer, the target-profile capacity
+`maxChildrenPerView` and the preview all use); the core's focus table of 64 is a separate limit that the
+preview shares with the product.
+The preview target links the generated faces, which it therefore builds whatever the font options say.
 
 ### Preview modes
 

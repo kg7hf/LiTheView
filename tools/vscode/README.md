@@ -189,7 +189,7 @@ and press **F5**. Then select the embedded build and debug configuration. The
 designer provides editing, preview and generation. It has no build/run buttons,
 commands, task selection or debugger integration.
 
-Each panel can have up to 16 direct children, matching the portable C++ layout.
+Each panel can have up to 128 direct children, matching the portable C++ layout.
 When a panel is full, move existing controls into a child Panel before adding
 more. The designer rejects an edit that exceeds this limit; hand-edited XML
 with too many children cannot be generated.

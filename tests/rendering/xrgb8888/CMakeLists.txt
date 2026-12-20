@@ -23,7 +23,7 @@ configure_file(
     @ONLY)
 
 add_executable(litheview_xrgb8888 WIN32 win32_main.cpp ../win32/main.cpp)
-target_link_libraries(litheview_xrgb8888 PRIVATE showcase user32 gdi32)
+target_link_libraries(litheview_xrgb8888 PRIVATE showcase LitheView::PlatformWin32)
 target_include_directories(litheview_xrgb8888 PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 # Windows SDK header contract only; the product format is a C++ constant.
 target_compile_definitions(litheview_xrgb8888 PRIVATE WIN32_LEAN_AND_MEAN)

@@ -436,10 +436,34 @@ DecodedCharacter decodeNext(std::string_view text, std::size_t& offset) noexcept
     return result;
 }
 
+// A Font is an open interface. The painter reads coverage bytes from whatever a font returns, so a
+// glyph whose rows do not fit its data, or whose row mask is wider than eight pixels, is rejected
+// here and drawn as missing, never read.
+// Raw text takes an '&' as the plain character it is; otherwise the next character
+// decodes as XML text, entities included.
+DecodedCharacter decodeCharacter(std::string_view text, std::size_t& offset, bool raw) noexcept
+{
+    if (raw && offset < text.size() && text[offset] == '&')
+    {
+        DecodedCharacter result{};
+        result.beginOffset = offset;
+        ++offset;
+        result.endOffset = offset;
+        result.codepoint = U'&';
+        return result;
+    }
+    return decodeNext(text, offset);
+}
+
+bool usableGlyph(const Font& font, char32_t codepoint, Glyph& glyph) noexcept
+{
+    return font.glyph(codepoint, glyph) && glyph.valid();
+}
+
 std::int32_t scaledAdvance(const Font& font, char32_t codepoint, std::uint8_t scale) noexcept
 {
     Glyph glyph{};
-    if (!font.glyph(codepoint, glyph))
+    if (!usableGlyph(font, codepoint, glyph))
     {
         return 0;
     }
@@ -488,7 +512,7 @@ LineLayout layoutLine(std::string_view text,
     while (offset < text.size())
     {
         const std::size_t characterOffset = offset;
-        const DecodedCharacter character = decodeNext(text, offset);
+        const DecodedCharacter character = decodeCharacter(text, offset, options.rawText);
         if (!character.valid && options.invalidUtf8 == InvalidUtf8Policy::stop)
         {
             line.endOffset = characterOffset;
@@ -589,7 +613,8 @@ EllipsisPlan makeEllipsisPlan(const LineLayout& line,
     std::int32_t fittedWidth = 0;
     while (offset < line.endOffset)
     {
-        const DecodedCharacter character = decodeNext(text.substr(0U, line.endOffset), offset);
+        const DecodedCharacter character =
+            decodeCharacter(text.substr(0U, line.endOffset), offset, options.rawText);
         if (!character.valid && options.invalidUtf8 == InvalidUtf8Policy::stop)
         {
             break;
@@ -740,7 +765,8 @@ void drawGlyph(Surface& surface,
                 continue;
             }
             Color pixelColor = color;
-            pixelColor.alpha = detail::lowByte((color.alpha * coverage) / 255U);
+            const std::uint32_t weightedAlpha = std::uint32_t{color.alpha} * coverage;
+            pixelColor.alpha = detail::lowByte(weightedAlpha / 255U);
             for (std::uint8_t scaleY = 0U; scaleY < scale; ++scaleY)
             {
                 for (std::uint8_t scaleX = 0U; scaleX < scale; ++scaleX)
@@ -1075,14 +1101,14 @@ void Painter::drawTextLayout(Rect rect,
                 std::size_t characterOffset = line.beginOffset;
                 while (characterOffset < plan.endOffset)
                 {
-                    const DecodedCharacter character =
-                        decodeNext(text.substr(0U, plan.endOffset), characterOffset);
+                    const DecodedCharacter character = decodeCharacter(
+                        text.substr(0U, plan.endOffset), characterOffset, options.rawText);
                     if (!character.valid && options.invalidUtf8 == InvalidUtf8Policy::stop)
                     {
                         break;
                     }
                     Glyph glyph{};
-                    if (font.glyph(character.codepoint, glyph))
+                    if (usableGlyph(font, character.codepoint, glyph))
                     {
                         drawGlyph<Format>(mSurface,
                                           visible,
@@ -1099,7 +1125,7 @@ void Painter::drawTextLayout(Rect rect,
                 if (plan.drawEllipsis)
                 {
                     Glyph glyph{};
-                    if (font.glyph(U'\u2026', glyph))
+                    if (usableGlyph(font, U'\u2026', glyph))
                     {
                         drawGlyph<Format>(mSurface,
                                           visible,

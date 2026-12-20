@@ -4,6 +4,7 @@
 #pragma once
 
 #include "lithe/detail/constants.hpp"
+#include "lithe/detail/number.hpp"
 
 #include <bit>
 #include <cstdint>
@@ -12,11 +13,16 @@ namespace lithe::detail
 {
 
 // These are representation boundaries, not application-domain conversions.
-// Each narrowing input is masked before the single audited cast.
+// The mask states the range, so the narrowing on return needs no cast: every compiler the project
+// uses accepts it (tests/narrowing_gate.cmake, masked_narrowing).
 constexpr std::uint8_t lowByte(std::uint32_t value) noexcept
 {
-    // LITHEVIEW_CAST_BOUNDARY: masked packed value to one byte.
-    return static_cast<std::uint8_t>(value & kByteMask);
+    return value & kByteMask;
+}
+
+constexpr std::uint16_t lowHalfword(std::uint32_t value) noexcept
+{
+    return value & kHalfwordMask;
 }
 
 constexpr std::uint8_t codeUnit(char value) noexcept

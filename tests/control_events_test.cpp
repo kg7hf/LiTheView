@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdio>
 #include <optional>
+#include <tuple>
 
 namespace
 {
@@ -144,7 +145,7 @@ void exerciseForm()
     check(form.checks == 2 && form.getEnable()->hooks == 2, "programmatic refresh is silent");
     form.getEnable()->activate();
     check(form.checks == 2 && form.getEnable()->hooks == 3, "direct activation reaches hook only");
-    (void)controller.handlePointer({{10, 10}, lithe::PointerPhase::pressed, 0U});
+    std::ignore = controller.handlePointer({{10, 10}, lithe::PointerPhase::pressed, 0U});
     check(controller.cancelPointerCapture() && form.checks == 2,
           "checkbox cancellation produces no change");
     form.getRootPanel()->setEnabled(false);
@@ -154,50 +155,50 @@ void exerciseForm()
     form.getRootPanel()->setEnabled(true);
     check(controller.handlePointer(lithe::Point{110, 40}) && form.radios == 1,
           "radio pointer changes group once");
-    (void)controller.handleKey(lithe::Key::select);
+    std::ignore = controller.handleKey(lithe::Key::select);
     check(form.radios == 1, "selected radio emits no redundant event");
     form.getRadio1()->setSelected(true);
     check(!form.getRadio2()->selected() && form.radios == 1,
           "silent radio setter preserves group invariant");
-    (void)controller.handleKey(lithe::Key::select);
+    std::ignore = controller.handleKey(lithe::Key::select);
     check(form.radios == 2, "radio keyboard uses same group event");
 
-    (void)controller.handlePointer(lithe::Point{190, 70});
+    std::ignore = controller.handlePointer(lithe::Point{190, 70});
     check(form.picks == 1 && form.lastChange.previousIndex == 0U && form.lastChange.index == 1U,
           "picker changes on press exactly once");
-    (void)controller.handleKey(lithe::Key::right);
-    (void)controller.handleKey(lithe::Key::right);
+    std::ignore = controller.handleKey(lithe::Key::right);
+    std::ignore = controller.handleKey(lithe::Key::right);
     check(form.picks == 2 && form.getMode()->selectedIndex() == 2U,
           "clamped unchanged picker emits no event");
     form.getMode()->setSelectedIndex(0U);
     check(form.picks == 2, "picker setter is silent");
 
     // A centered tap explicitly accepts the existing wheel value.
-    (void)controller.handlePointer(lithe::Point{60, 160});
+    std::ignore = controller.handlePointer(lithe::Point{60, 160});
     check(form.commits == 1 && form.changes == 0, "unchanged wheel commit is distinct from change");
-    (void)controller.handleKey(lithe::Key::select);
-    (void)controller.handleKey(lithe::Key::down);
-    (void)controller.handleKey(lithe::Key::back);
+    std::ignore = controller.handleKey(lithe::Key::select);
+    std::ignore = controller.handleKey(lithe::Key::down);
+    std::ignore = controller.handleKey(lithe::Key::back);
     check(form.changes == 2 && form.cancels == 1 && form.commits == 1 &&
               form.getSetpoint()->selectedIndex() == 0U,
           "back restores baseline, changes then cancels without commit");
     check(form.count >= 3U && form.order[form.count - 2U] == 1 && form.order[form.count - 1U] == 3,
           "restoration notification precedes cancellation");
-    (void)controller.handleKey(lithe::Key::select);
-    (void)controller.handleKey(lithe::Key::down);
-    (void)controller.handleKey(lithe::Key::select);
+    std::ignore = controller.handleKey(lithe::Key::select);
+    std::ignore = controller.handleKey(lithe::Key::down);
+    std::ignore = controller.handleKey(lithe::Key::select);
     check(form.commits == 2 && form.lastEdit.initialIndex == 0U && form.lastEdit.index == 1U,
           "key commit carries edit baseline");
-    (void)controller.handleKey(lithe::Key::select);
-    (void)controller.handleKey(lithe::Key::down);
-    (void)controller.handlePointer(lithe::Point{10, 10});
+    std::ignore = controller.handleKey(lithe::Key::select);
+    std::ignore = controller.handleKey(lithe::Key::down);
+    std::ignore = controller.handlePointer(lithe::Point{10, 10});
     check(form.commits == 3 && form.lastEdit.index == 2U,
           "ordinary focus loss accepts current edit");
 
-    (void)controller.handlePointer({{60, 160}, lithe::PointerPhase::pressed, 0U});
-    (void)controller.cancelPointerCapture();
+    std::ignore = controller.handlePointer({{60, 160}, lithe::PointerPhase::pressed, 0U});
+    std::ignore = controller.cancelPointerCapture();
     check(form.cancels == 2 && form.commits == 3, "lost capture cancels once without commit");
-    (void)controller.handlePointer({{60, 160}, lithe::PointerPhase::pressed, 0U});
+    std::ignore = controller.handlePointer({{60, 160}, lithe::PointerPhase::pressed, 0U});
     form.getRootPanel()->setEnabled(false);
     check(!controller.handlePointer({{60, 184}, lithe::PointerPhase::released, 0U}),
           "disabled capture cannot accept release");
@@ -206,14 +207,14 @@ void exerciseForm()
     const int previousChanges = form.changes;
     form.getSetpoint()->setSelectedIndex(0U);
     check(form.changes == previousChanges, "wheel refresh is silent");
-    (void)controller.handlePointer({{60, 160}, lithe::PointerPhase::pressed, 0U});
-    (void)controller.handlePointer({{300, 160}, lithe::PointerPhase::released, 0U});
+    std::ignore = controller.handlePointer({{60, 160}, lithe::PointerPhase::pressed, 0U});
+    std::ignore = controller.handlePointer({{300, 160}, lithe::PointerPhase::released, 0U});
     check(form.cancels == 4 && form.commits == 3, "tap outside cancels");
-    (void)controller.handlePointer({{60, 160}, lithe::PointerPhase::pressed, 0U});
-    (void)controller.handlePointer({{300, 136}, lithe::PointerPhase::released, 0U});
+    std::ignore = controller.handlePointer({{60, 160}, lithe::PointerPhase::pressed, 0U});
+    std::ignore = controller.handlePointer({{300, 136}, lithe::PointerPhase::released, 0U});
     check(form.commits == 4 && form.getSetpoint()->selectedIndex() == 1U,
           "drag outside snaps and commits");
-    (void)controller.handlePointer(lithe::Point{230, 70});
+    std::ignore = controller.handlePointer(lithe::Point{230, 70});
     check(form.clicks == 1 && form.order[form.count - 2U] == 4 && form.order[form.count - 1U] == 5,
           "toggle change precedes click and each fires once");
 }
@@ -223,10 +224,10 @@ void exerciseInvalidEdit()
     Form form;
     check(form.build().ok(), "invalid-edit fixture builds");
     auto& controller = *form.controller();
-    (void)controller.handlePointer(lithe::Point{60, 160});
-    (void)controller.handleKey(lithe::Key::select);
+    std::ignore = controller.handlePointer(lithe::Point{60, 160});
+    std::ignore = controller.handleKey(lithe::Key::select);
     form.disableOnChange = true;
-    (void)controller.handleKey(lithe::Key::down);
+    std::ignore = controller.handleKey(lithe::Key::down);
     check(form.changes == 2 && form.cancels == 1 && form.commits == 1 &&
               !form.getSetpoint()->editing() && form.getSetpoint()->selectedIndex() == 0U,
           "self-disable during change finishes callback then restores and cancels edit");

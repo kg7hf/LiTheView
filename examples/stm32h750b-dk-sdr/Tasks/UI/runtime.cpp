@@ -7,6 +7,8 @@
 #include "Devices/input.hpp"
 #include "Devices/user_button.hpp"
 
+#include <tuple>
+
 namespace starter::ui
 {
 namespace
@@ -34,7 +36,7 @@ std::expected<void, Error> update() noexcept
 {
     const auto now = inputMilliseconds();
     if (userButton.pressed(readUserButton(), now))
-        (void)application.key(lithe::Key::select);
+        std::ignore = application.key(lithe::Key::select);
 
     for (std::size_t index = 0U; index < 64U; ++index)
     {
@@ -49,7 +51,7 @@ std::expected<void, Error> update() noexcept
         const auto sample = **read;
         if (sample.key)
         {
-            (void)application.key(*sample.key);
+            std::ignore = application.key(*sample.key);
             continue;
         }
         if (sample.cancelled)
@@ -62,7 +64,7 @@ std::expected<void, Error> update() noexcept
                                ? (pressed ? lithe::PointerPhase::moved : lithe::PointerPhase::pressed)
                                : lithe::PointerPhase::released;
         pressed = sample.pressed;
-        (void)application.pointer({{sample.x, sample.y}, phase, 0U});
+        std::ignore = application.pointer({{sample.x, sample.y}, phase, 0U});
     }
 
     if (now - lastSample >= 100U)

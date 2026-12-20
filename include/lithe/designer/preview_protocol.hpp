@@ -15,7 +15,7 @@ inline constexpr std::uint32_t kMagic{0x3157504cU}; // "LPW1" in little-endian b
 inline constexpr std::uint16_t kMajorVersion{1U};
 inline constexpr std::uint16_t kMinorVersion{0U};
 inline constexpr std::uint32_t kRecordHeaderBytes{28U};
-inline constexpr std::uint32_t kRenderFixedPayloadBytes{52U};
+inline constexpr std::uint32_t kRenderFixedPayloadBytes{56U};
 inline constexpr std::uint32_t kInputBytes{32U};
 inline constexpr std::uint32_t kResponseFixedPayloadBytes{48U};
 inline constexpr std::uint32_t kHelloPayloadBytes{96U};
@@ -64,6 +64,7 @@ inline constexpr std::size_t kInputCount{32U};
 inline constexpr std::size_t kMappingNameBytes{36U};
 inline constexpr std::size_t kSnapshotBytes{40U};
 inline constexpr std::size_t kPixelCapacity{44U};
+inline constexpr std::size_t kFaceBytes{52U};
 } // namespace render_offset
 
 namespace input_offset
@@ -138,7 +139,7 @@ constexpr std::uint32_t responseType(MessageType type) noexcept
     return std::to_underlying(type) | kResponseBit;
 }
 
-enum class WorkerStatus : std::uint32_t // NOLINT(performance-enum-size)
+enum class [[nodiscard]] WorkerStatus : std::uint32_t // NOLINT(performance-enum-size)
 {
     ok = 0U,
     malformedRecord = 1U,

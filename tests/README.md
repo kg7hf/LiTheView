@@ -6,7 +6,14 @@ templates. Use the [starter examples](../examples/README.md) to learn the develo
 | Tests | Purpose |
 | --- | --- |
 | `control_objects_test.cpp`, `control_events_test.cpp` | Unit tests for typed controls, ownership, callbacks, focus, selection and cancellation |
+| `platform_win32_test.cpp` | The Win32 window layer and native runner (`docs/WIN32_WINDOW.md`): event queue, key/text/pointer translation, real hidden windows fed the messages Windows sends, the runner against a recording client; Windows builds only |
 | `text_events_test.cpp`, `text_setpoint_test.cpp` | Bounded UTF-8 edits, validation, rollback, generated handlers and actual applied-value/label behavior; no new application starter |
+| `terminal_compiler_proof/` | One program with a designer-generated form, built against the installed package under the terminal's compiler options in CI (`docs/CI.md`) |
+| `transparent_sibling_test.cpp` | A transparent label and an opaque progress bar changed in one callback repaint exactly what a full repaint draws, in the root, in a panel and in either change order |
+| `golden_frames_test.cpp`, `golden-frames/`, `scripts/test_golden_frames.py` | Reference images of the label, button, list, progress and text-field widgets and the designer smoke form in RGB565 and XRGB8888, compared pixel for pixel (`docs/GOLDEN_FRAMES.md`) |
+| `headless_platform_test.cpp`, `headless_form_test.cpp`, `headless-goldens/`, `designer-fixtures/headless-640x480-smoke/` | The headless platform (display over caller storage, scripted session, checksum goldens as text) and a generated 640x480 form rendered with it and compared with the stored goldens (`docs/HEADLESS_PLATFORM.md`) |
+| `scripts/test_colour_literals.py` | Designer files, generated code and goldens write every colour as 8 hex digits, so the publication check's station-identifier pattern cannot match one (`docs/HEADLESS_PLATFORM.md`) |
+| `first_page_robustness_test.cpp` | A font that returns a glyph its data cannot back, widgets at the end of the integer range, and the tiled renderer's sink contract (`docs/TERMINAL_FIRST_PAGE_REVIEW.md`) |
 | `drop_down_test.cpp` | Popup rendering/hit testing, bounded item scrolling, tentative selection and commit/cancel, XML round trips and compiled generated backend/label handlers |
 | Storage, R2, native-cell and surface tests | Exact byte encoding, bounds, stride, clipping, layout, damage and input validation |
 | `test_main.cpp`, `rendering/` | Rendering regression fixtures and comparisons of full-frame and tiled output |

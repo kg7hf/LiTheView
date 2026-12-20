@@ -156,9 +156,10 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
 } // namespace
 namespace starter
 {
-void setHeartbeat(bool) noexcept
+void setHeartbeat(bool enabled) noexcept
 {
-} // The title exposes the simulated device's task ticks.
+    host::setHeartbeatLed(enabled);
+}
 } // namespace starter
 extern "C" void starterAssert(const char* file, std::uint32_t line)
 {

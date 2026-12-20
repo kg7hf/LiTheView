@@ -292,7 +292,7 @@ internal static class TargetFeasibilityTests
         Require(Constraint(counts, "children-per-view").Used == 3 && Constraint(counts, "focusable-views").Used == 1,
             "Focus capacity must follow runtime ViewKind defaults and explicit policy, not all widget input handlers.");
         FormCppCompilationResult tooManyChildren =
-            FormCppCompiler.Compile(PlainForm(definition, 17), catalog);
+            FormCppCompiler.Compile(PlainForm(definition, 129), catalog);
         Require(!tooManyChildren.IsValid &&
             tooManyChildren.Diagnostics.Any(item => item.Code == "LVFG1002"),
             "A form exceeding the portable child limit must fail before target evaluation.");

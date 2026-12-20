@@ -78,7 +78,7 @@ struct LoadMenu final
         {
             ViewSpec& spec = result[1U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {120, 12, 240, 36};
             spec.text = "LOAD";
@@ -87,7 +87,7 @@ struct LoadMenu final
         {
             ViewSpec& spec = result[2U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00303030U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {80, 54, 320, 18};
@@ -97,7 +97,7 @@ struct LoadMenu final
         {
             ViewSpec& spec = result[3U];
             spec.kind = ViewKind::list;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.accent = Color::fromLegacyValue(0x00805020U);
             spec.style.background = Color::fromLegacyValue(0x00181818U);
             spec.style.border = Color::fromLegacyValue(0x00606060U);
@@ -112,7 +112,7 @@ struct LoadMenu final
         {
             ViewSpec& spec = result[4U];
             spec.kind = ViewKind::button;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00805020U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {110, 210, 120, 40};
@@ -122,7 +122,7 @@ struct LoadMenu final
         {
             ViewSpec& spec = result[5U];
             spec.kind = ViewKind::button;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00805020U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {250, 210, 120, 40};

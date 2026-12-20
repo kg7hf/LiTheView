@@ -141,7 +141,7 @@ Supported steps are `focus`, `next`, `previous`, `select`, `key:<up|down|left|ri
     ViewSpec& spec = result[5U];
     spec.kind = ViewKind::button;
     spec.style.states = &kStateStyles[5U];
-    spec.parent = 0U;
+    spec.parent = std::uint16_t{0U};
     spec.style.background = Color::fromLegacyValue(0x00553a28U);
     spec.buttonBehavior = ButtonBehavior::toggle;
     spec.checked = true;
@@ -151,6 +151,8 @@ Supported steps are `focus`, `next`, `previous`, `select`, `key:<up|down|left|ri
     spec.text = "ALARM";
 }
 ```
+
+The generator writes the parent index as a 16-bit value, the type `ViewSpec::parent` holds.
 
 Each overridden state-style entry is built as a local `WidgetStateStyle state{}` and copied into
 the table; the reason is recorded in the theme guide. Generated C++ and strict XML produce
@@ -164,7 +166,7 @@ identical `ViewSpec` fields, state tables, and pixels; the host suite checks thi
 | `ButtonView` | 100 | 108 | 112 (largest `StaticLayout` member) |
 | `CheckboxView`, `RadioButtonView` | 96 | 92 | none |
 | `ViewSpec` | 120 | 120 | 124 |
-| `StaticLayout<16>` | 1,816 | 1,816 | 1,900 |
+| `StaticLayout<16>` | 1,816 | 1,816 | 1,948 (1,900 until the telemetry views) |
 | `WidgetStateStyle` (only for overriding views) | 24 | 32 | 32 |
 
 The icon is a borrowed pointer; the button owns no bitmap, string, timer, or heap storage. Parsing,

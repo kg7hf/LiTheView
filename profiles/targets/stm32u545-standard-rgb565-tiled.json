@@ -21,14 +21,14 @@
     }
   },
   "capacities": {
-    "maxChildrenPerView": 16,
+    "maxChildrenPerView": 128,
     "maxDamageRegions": 8,
     "maxControllerDepth": 8,
     "maxFocusableViews": 64
   },
   "budgets": {
     "archiveText": {
-      "maximumBytes": 85200,
+      "maximumBytes": 93700,
       "enforcement": "archiveGate",
       "source": "CMakeLists.txt litheview_embedded_max_text_bytes compact alpha1"
     },

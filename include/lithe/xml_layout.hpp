@@ -13,7 +13,7 @@
 namespace lithe
 {
 
-enum class XmlLayoutError : std::uint8_t
+enum class [[nodiscard]] XmlLayoutError : std::uint8_t
 {
     none,
     empty,

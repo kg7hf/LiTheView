@@ -31,7 +31,15 @@ internal sealed partial class DesignerService
             shape = item.Profile.Geometry.Shape.ToString(), format = item.Profile.Format.ToString(),
             addressSpace = item.Profile.AddressSpace.ToString()
         }).ToArray(),
-        logicalInputs = new[] { "outputOnly", "touch", "touchKeys", "encoderSelect" }
+        logicalInputs = new[] { "outputOnly", "touch", "touchKeys", "encoderSelect" },
+        // Entries of profiles/logical-inputs; a choice may also be one of these ids.
+        inputCatalog = LogicalInputCatalog.Load(Path.Combine(_libraryRoot, "profiles", "logical-inputs"))
+            .Select(item => new
+            {
+                id = item.Configuration!.Id, pointer = item.Configuration.Pointer, keys = item.Configuration.Keys,
+                text = item.Configuration.Text, encoder = item.Configuration.Encoder,
+                select = item.Configuration.Select, wheel = item.Configuration.Wheel
+            }).ToArray()
     };
 
     private DisplayDefinitionLoadResult[] NativeDisplays() => NativeDisplayDefinitionFactory.LoadCatalog(
@@ -157,13 +165,17 @@ internal sealed partial class DesignerService
             format, custom.Width, custom.Height, shape, custom.SafeArea, custom.SourceReference);
     }
 
-    private static LogicalInputConfigurationProfile SelectInput(string choice) => choice switch
+    // The four presets keep their historical identities, so projects made with them keep their hashes.
+    // Any other choice must be the id of a profiles/logical-inputs catalogue entry.
+    private LogicalInputConfigurationProfile SelectInput(string choice) => choice switch
     {
         "outputOnly" => Input("output-only"),
         "touch" => Input("touch") with { Pointer = true },
         "touchKeys" => Input("touch-keys") with { Pointer = true, Keys = true, Select = true },
         "encoderSelect" => Input("encoder-select") with { Encoder = true, Select = true },
-        _ => throw new ServiceException("InvalidInput", "Choose output only, touch, touch and keys, or encoder and select.")
+        _ => LogicalInputCatalog.Find(LogicalInputCatalog.Load(Path.Combine(_libraryRoot, "profiles", "logical-inputs")), choice)
+            ?? throw new ServiceException("InvalidInput",
+                "Choose output only, touch, touch and keys, encoder and select, or an input from the catalogue.")
     };
 
     private static LogicalInputConfigurationProfile Input(string suffix) => new()

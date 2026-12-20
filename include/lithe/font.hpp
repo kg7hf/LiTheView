@@ -194,6 +194,20 @@ const GeneratedFont& generatedSans20Bold() noexcept;
 const GeneratedFont& generatedSans28() noexcept;
 const GeneratedFont& generatedSans28Bold() noexcept;
 
+// Optional LitheView::GeneratedTerminal faces for fixed 640x480 pages: DejaVu Sans regular and
+// bold at 11, 14, 17 and 20 px and DejaVu Sans Mono regular at 14 px. Each face also draws the
+// characters the terminal uses beyond ASCII (U+00A7 U+00B7 U+00B9 U+2013 U+2014 U+2192 U+25CF
+// U+2699 U+26A0) plus U+00B0, U+00E9 and U+2026.
+const GeneratedFont& terminalSans11() noexcept;
+const GeneratedFont& terminalSans11Bold() noexcept;
+const GeneratedFont& terminalSans14() noexcept;
+const GeneratedFont& terminalSans14Bold() noexcept;
+const GeneratedFont& terminalSans17() noexcept;
+const GeneratedFont& terminalSans17Bold() noexcept;
+const GeneratedFont& terminalSans20() noexcept;
+const GeneratedFont& terminalSans20Bold() noexcept;
+const GeneratedFont& terminalMono14() noexcept;
+
 enum class BuiltInFontBackend : std::uint8_t
 {
     compact5x7,

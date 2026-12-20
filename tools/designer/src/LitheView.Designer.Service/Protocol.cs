@@ -46,6 +46,8 @@ internal sealed record RequestParameters
     public string? ScreenName { get; init; }
     public string? LogicalInput { get; init; }
     public ProjectSetupRequest? Setup { get; init; }
+    // Generate every screen of the project, not only the open one.
+    public bool AllScreens { get; init; }
 }
 
 internal sealed record ProjectSetupRequest

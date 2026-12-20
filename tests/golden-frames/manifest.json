@@ -1,0 +1,77 @@
+{
+  "format": 1,
+  "frames": {
+    "button.rgb565": {
+      "width": 240,
+      "height": 120,
+      "pixelSha256": "7d0a59a92bd6a5a21b83b88aa138925d97e73e9d6412da4da147ea05e959c1b0",
+      "reason": "initial reference image, first review of the terminal first-page code (L11); button: text, icon, icon with text, latched and plain toggles, one held pressed, disabled; the first button is focused"
+    },
+    "button.xrgb8888": {
+      "width": 240,
+      "height": 120,
+      "pixelSha256": "53e6c86d101d5c9b2bd27bc07ad95bc3b25cd0276984138a238ecdfcb00bbf13",
+      "reason": "initial reference image, first review of the terminal first-page code (L11); button: text, icon, icon with text, latched and plain toggles, one held pressed, disabled; the first button is focused"
+    },
+    "label.rgb565": {
+      "width": 240,
+      "height": 120,
+      "pixelSha256": "b3132fd94df953128626981e3be62325b617d9ab613c83cf6ede0b46b186264c",
+      "reason": "initial reference image, first review of the terminal first-page code (L11); label: left, right and centred text, scale 2 with border, disabled"
+    },
+    "label.xrgb8888": {
+      "width": 240,
+      "height": 120,
+      "pixelSha256": "a39d081f5044f9362f716ac5c55dc13ea9f09a9bea7209809cb477024d2ec39d",
+      "reason": "initial reference image, first review of the terminal first-page code (L11); label: left, right and centred text, scale 2 with border, disabled"
+    },
+    "list.rgb565": {
+      "width": 240,
+      "height": 120,
+      "pixelSha256": "47f8b0edaaaefc0aad1e327e7f317453c09368e864c23563efffc1a4a6df2419",
+      "reason": "initial reference image, first review of the terminal first-page code (L11); list: a focused list scrolled to its third row, and a disabled list scrolled to its last row"
+    },
+    "list.xrgb8888": {
+      "width": 240,
+      "height": 120,
+      "pixelSha256": "f021222c27d42655bd9b9a1c3e610d953eb53b236ff2ce3242dea76608b1fcc2",
+      "reason": "initial reference image, first review of the terminal first-page code (L11); list: a focused list scrolled to its third row, and a disabled list scrolled to its last row"
+    },
+    "progress.rgb565": {
+      "width": 240,
+      "height": 120,
+      "pixelSha256": "6794af9a7d51b018276829bd0ec46042ec921ce1f0fa6d3d4d5ab2589bb36f42",
+      "reason": "initial reference image, first review of the terminal first-page code (L11); progress: 0, 35, 73 with border, 100 percent and a narrow bar"
+    },
+    "progress.xrgb8888": {
+      "width": 240,
+      "height": 120,
+      "pixelSha256": "755a81e0f77a671362f00f1e95254f4dd735c9afacc7e4ad96cf2512e5dc0e2a",
+      "reason": "initial reference image, first review of the terminal first-page code (L11); progress: 0, 35, 73 with border, 100 percent and a narrow bar"
+    },
+    "smoke_form.rgb565": {
+      "width": 480,
+      "height": 272,
+      "pixelSha256": "72d074a99e8e87943b0fd01a365da06572937ab27ff1c13d7f6af45fc7f3f921",
+      "reason": "initial reference image, first review of the terminal first-page code (L11); the designer smoke form (480 by 272): button, text field bound to device-name, softkey bar"
+    },
+    "smoke_form.xrgb8888": {
+      "width": 480,
+      "height": 272,
+      "pixelSha256": "7064c2f665745f176ccb9275441bb5200307fa56b7389a4063549223c96129df",
+      "reason": "initial reference image, first review of the terminal first-page code (L11); the designer smoke form (480 by 272): button, text field bound to device-name, softkey bar"
+    },
+    "text_field.rgb565": {
+      "width": 240,
+      "height": 120,
+      "pixelSha256": "444743043baf87dd2d2ecbd558861d87a2eddb3ed5860fb56a9e143946088daf",
+      "reason": "initial reference image, first review of the terminal first-page code (L11); text field: a focused field with text, an empty field with its placeholder, a read-only disabled field"
+    },
+    "text_field.xrgb8888": {
+      "width": 240,
+      "height": 120,
+      "pixelSha256": "bab2fec85644d15a067fbc5d68eb0da7b6417d10dbd184ac377ae8044d7ceeae",
+      "reason": "initial reference image, first review of the terminal first-page code (L11); text field: a focused field with text, an empty field with its placeholder, a read-only disabled field"
+    }
+  }
+}

@@ -96,6 +96,100 @@ internal static class NativePreviewTests
         PreviewWorkerClient.RequireCapabilities(packed, r2, inline: false, 9);
     }
 
+    private static readonly TimeSpan RenderDeadline = TimeSpan.FromSeconds(5);
+
+    private static PreviewRenderRequest CancellationRequest() => new(
+        new PreviewSurface(PreviewPixelFormat.Xrgb8888, PreviewShape.Rectangle, PreviewQuantization.Native, 64, 48, 256),
+        Encoding.UTF8.GetBytes(Snapshot));
+
+    // A cancellation that is already in force when a request is made must surface exactly as one
+    // during a render does: PreviewWorkerException, the failed request id kept, the isolated worker
+    // terminated, and the next request starts a clean one. This used to depend on a 1 ms timer: a raw
+    // OperationCanceledException escaped whenever the token fired before the call reached the gate.
+    public static async Task CancelledBeforeTheGateFailsLikeACancelledRenderAsync(string workerPath)
+    {
+        Require(File.Exists(workerPath), $"Native preview worker is missing: {workerPath}");
+        PreviewRenderRequest request = CancellationRequest();
+        await using PreviewWorkerClient client = new(workerPath);
+        await client.StartAsync().ConfigureAwait(false);
+        using CancellationTokenSource cancelled = new();
+        await cancelled.CancelAsync().ConfigureAwait(false);
+
+        PreviewWorkerException render = await CaptureAsync<PreviewWorkerException>(
+            () => client.RenderAsync(request, RenderDeadline, cancelled.Token).AsTask(),
+            "A render with a cancelled token must fail with PreviewWorkerException.").ConfigureAwait(false);
+        Require(render.Message.Contains("cancelled", StringComparison.Ordinal) && render.InnerException is OperationCanceledException,
+            "The cancelled render must say it was cancelled and keep the cancellation as its cause.");
+        Require(!client.IsRunning && client.LastFailedRequestId == render.RequestId,
+            "A cancelled render must terminate the worker and keep its request id.");
+
+        PreviewFrame next = await client.RenderAsync(request, RenderDeadline).ConfigureAwait(false);
+        Require(next.Status == PreviewStatus.Ok && client.IsRunning && client.RestartCount == 1,
+            "The next request after a cancellation must start a clean worker.");
+
+        PreviewWorkerException start = await CaptureAsync<PreviewWorkerException>(
+            () => client.StartAsync(cancelled.Token).AsTask(),
+            "A start with a cancelled token must fail with PreviewWorkerException.").ConfigureAwait(false);
+        Require(!client.IsRunning && client.LastFailedRequestId == start.RequestId,
+            "A cancelled start must terminate the worker and keep its request id.");
+    }
+
+    // The gate is held the way a request in flight holds it. A queued request that is cancelled
+    // must neither complete nor touch the worker while that request owns it, and fails the same way
+    // as any cancelled render once the gate is free.
+    public static async Task CancelledWhileQueuedLeavesTheRequestInFlightAloneAsync(string workerPath)
+    {
+        Require(File.Exists(workerPath), $"Native preview worker is missing: {workerPath}");
+        PreviewRenderRequest request = CancellationRequest();
+        await using PreviewWorkerClient client = new(workerPath);
+        await client.StartAsync().ConfigureAwait(false);
+        using CancellationTokenSource cancellation = new();
+        PreviewWorkerException queuedFailure;
+        await client.RequestGate.WaitAsync().ConfigureAwait(false);
+        bool held = true;
+        try
+        {
+            Task<PreviewFrame> queued = client.RenderAsync(request, RenderDeadline, cancellation.Token).AsTask();
+            await Task.Delay(TimeSpan.FromMilliseconds(100)).ConfigureAwait(false);
+            Require(!queued.IsCompleted, "A queued render finished while another request held the gate.");
+            await cancellation.CancelAsync().ConfigureAwait(false);
+            await Task.Delay(TimeSpan.FromMilliseconds(200)).ConfigureAwait(false);
+            Require(!queued.IsCompleted && client.IsRunning,
+                "A cancelled queued render must wait for the request in flight and not touch the worker.");
+            client.RequestGate.Release();
+            held = false;
+            queuedFailure = await CaptureAsync<PreviewWorkerException>(
+                () => queued.WaitAsync(TimeSpan.FromSeconds(10)),
+                "A render cancelled in the queue must fail with PreviewWorkerException.").ConfigureAwait(false);
+        }
+        finally
+        {
+            if (held)
+            {
+                client.RequestGate.Release();
+            }
+        }
+        Require(queuedFailure.Message.Contains("cancelled", StringComparison.Ordinal) &&
+                !client.IsRunning && client.LastFailedRequestId == queuedFailure.RequestId,
+            "A render cancelled in the queue must terminate the worker and keep its request id.");
+        PreviewFrame next = await client.RenderAsync(request, RenderDeadline).ConfigureAwait(false);
+        Require(next.Status == PreviewStatus.Ok, "The next request after a queued cancellation must render.");
+    }
+
+    private static async Task<TException> CaptureAsync<TException>(Func<Task> action, string message)
+        where TException : Exception
+    {
+        try
+        {
+            await action().ConfigureAwait(false);
+        }
+        catch (TException exception)
+        {
+            return exception;
+        }
+        throw new InvalidOperationException(message);
+    }
+
     public static async Task WorkerRendersPackedStorageAsync(string workerPath)
     {
         Require(File.Exists(workerPath), $"Native preview worker is missing: {workerPath}");

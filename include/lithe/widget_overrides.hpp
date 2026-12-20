@@ -25,7 +25,7 @@ template <std::size_t Index, ViewKind Kind, typename Custom> struct WidgetOverri
     static_assert(std::derived_from<Custom, Base>);
     static_assert(std::is_nothrow_destructible_v<Custom>);
     static constexpr std::size_t index{Index};
-    static constexpr ViewKind kind{Kind};
+    static constexpr ViewKind kind = Kind;
 };
 
 namespace detail

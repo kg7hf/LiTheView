@@ -291,7 +291,7 @@ the workflow is documented in the selected application's README.
 
 The fixed bounds are typed C++ constants in `include/lithe/config.hpp`:
 
-- `lithe::config::kMaxChildren` (default 16)
+- `lithe::config::kMaxChildren` (default 128)
 - `lithe::config::kMaxDamageRegions` (default 8)
 - `lithe::config::kMaxControllerDepth` (default 8)
 - `lithe::config::kMaxFocusableViews` (default 64)

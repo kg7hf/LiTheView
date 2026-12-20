@@ -8,7 +8,7 @@ public static class TargetProfileValidator
     private const int CurrentSchemaVersion = 1;
     private const int MaximumTileDimension = 16_384;
     private const int MaximumAlignmentBytes = 4_096;
-    private const int ExpectedMaxChildrenPerView = 16;
+    private const int ExpectedMaxChildrenPerView = 128;
     private const int ExpectedMaxDamageRegions = 8;
     private const int ExpectedMaxControllerDepth = 8;
     private const int ExpectedMaxFocusableViews = 64;
@@ -191,7 +191,7 @@ public static class TargetProfileValidator
                 diagnostics,
                 "LVTP1501",
                 "$.capacities",
-                "Schema version 1 must match the current core capacities: children=16, damage=8, " +
+                "Schema version 1 must match the current core capacities: children=128, damage=8, " +
                     "controllerDepth=8, focusableViews=64.");
         }
     }

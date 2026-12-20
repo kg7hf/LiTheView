@@ -3,6 +3,8 @@
 #pragma once
 #include "UI/glass.hpp"
 
+#include <tuple>
+
 // Accepted handwritten baseline. Test-only: production uses the generated encoder.
 namespace tiny::reference
 {
@@ -13,7 +15,7 @@ namespace tiny::reference
         return false;
     const auto count = (percent * 8U + 50U) / 100U;
     for (std::size_t i = 0; i < kVolumeRing.size(); ++i)
-        (void)frame.set(kVolumeRing[i], i < count);
+        std::ignore = frame.set(kVolumeRing[i], i < count);
     return true;
 }
 // Deliberately limited, authored glyph set. No raster font or vendor font table.

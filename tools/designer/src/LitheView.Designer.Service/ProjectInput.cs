@@ -13,7 +13,7 @@ internal sealed partial class DesignerService
 
     // Read-only proposal: VS Code owns the paired document edit and save lifecycle.
     // No display definition, form, handwritten handler or generated artifact is rewritten here.
-    private static object ConfigureInput(Context context, RequestParameters parameters)
+    private object ConfigureInput(Context context, RequestParameters parameters)
     {
         DesignerWorkspace workspace = RequireForm(context);
         if (workspace.Manifest.SchemaVersion is not (2 or 3))
@@ -31,7 +31,8 @@ internal sealed partial class DesignerService
         {
             throw new ServiceException("ProjectChanged", "The project input changed while it was read. Retry Configure Input.");
         }
-        string[] choices = ["outputOnly", "touch", "touchKeys", "encoderSelect"];
+        string[] choices = ["outputOnly", "touch", "touchKeys", "encoderSelect", .. LogicalInputCatalog
+            .Load(Path.Combine(_libraryRoot, "profiles", "logical-inputs")).Select(item => item.Configuration!.Id)];
         string? current = choices.FirstOrDefault(choice =>
         {
             LogicalInputConfigurationProfile candidate = SelectInput(choice);

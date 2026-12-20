@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstdio>
+#include <tuple>
 namespace
 {
 int failures{};
@@ -23,36 +24,36 @@ int main()
     tiny::Menu menu;
     check(menu.dispatch(Event::select) == tiny::Effect::playbackChanged && menu.playing(),
           "play effect");
-    (void)menu.dispatch(Event::next);
-    (void)menu.dispatch(Event::select);
+    std::ignore = menu.dispatch(Event::next);
+    std::ignore = menu.dispatch(Event::select);
     check(menu.page() == tiny::Page::volume, "enter volume");
     for (int i = 0; i < 200; ++i)
-        (void)menu.dispatch(Event::next);
+        std::ignore = menu.dispatch(Event::next);
     check(menu.draft() == 100 && menu.volume() == 50, "saturate draft without commit");
-    (void)menu.dispatch(Event::back);
+    std::ignore = menu.dispatch(Event::back);
     check(menu.volume() == 50 && menu.selection() == 1, "cancel retains parent selection");
-    (void)menu.dispatch(Event::select);
+    std::ignore = menu.dispatch(Event::select);
     for (int i = 0; i < 200; ++i)
-        (void)menu.dispatch(Event::previous);
+        std::ignore = menu.dispatch(Event::previous);
     check(menu.draft() == 0, "lower bound");
     check(menu.dispatch(Event::select) == tiny::Effect::volumeChanged && menu.volume() == 0,
           "commit effect");
-    (void)menu.dispatch(Event::next);
-    (void)menu.dispatch(Event::select);
+    std::ignore = menu.dispatch(Event::next);
+    std::ignore = menu.dispatch(Event::select);
     check(menu.dispatch(Event::select) == tiny::Effect::lightChanged && menu.light(),
           "light effect");
-    (void)menu.dispatch(Event::next);
-    (void)menu.dispatch(Event::select);
+    std::ignore = menu.dispatch(Event::next);
+    std::ignore = menu.dispatch(Event::select);
     check(menu.page() == tiny::Page::info, "info");
-    (void)menu.dispatch(Event::next);
+    std::ignore = menu.dispatch(Event::next);
     check(menu.page() == tiny::Page::info, "info ignores navigation");
-    (void)menu.dispatch(Event::back);
+    std::ignore = menu.dispatch(Event::back);
     check(menu.selection() == 1, "setup selection retained");
-    (void)menu.dispatch(Event::back);
+    std::ignore = menu.dispatch(Event::back);
     check(menu.selection() == 2 && menu.playing(), "home retained");
-    (void)menu.dispatch(Event::next);
+    std::ignore = menu.dispatch(Event::next);
     check(menu.selection() == 0, "wrap next");
-    (void)menu.dispatch(Event::previous);
+    std::ignore = menu.dispatch(Event::previous);
     check(menu.selection() == 2, "wrap previous");
     tiny::Slider slider;
     check(!slider.sample(400), "first contact anchors");
@@ -71,7 +72,7 @@ int main()
         for (unsigned i = 0; i < 8; ++i)
         {
             constexpr std::array events{Event::previous, Event::next, Event::select, Event::back};
-            (void)state.dispatch(events[code % 4U]);
+            std::ignore = state.dispatch(events[code % 4U]);
             code /= 4U;
             check(state.volume() <= 100 && state.draft() <= 100, "bounded values");
             check(state.selection() < (state.page() == tiny::Page::setup ? 2 : 3),

@@ -6,6 +6,7 @@ using System.Text.Json;
 using LitheView.Designer.Core.DisplayBuild;
 using LitheView.Designer.Core.Documents;
 using LitheView.Designer.Core.IO;
+using LitheView.Designer.Core.Preview;
 using LitheView.Designer.Core.Profiles;
 using LitheView.Designer.Core.Simulation;
 
@@ -25,6 +26,33 @@ public sealed record ComponentExportResult
 public static class ComponentProjectExporter
 {
     public const string ManifestName = "component.json";
+
+    // Every screen of the project, in manifest order, stopping at the first that fails. The screen that
+    // is open in the editor is the workspace's own form; the others are read from disk.
+    public static ComponentExportResult ExportAll(DesignerWorkspace workspace, string outputDirectory)
+    {
+        ArgumentNullException.ThrowIfNull(workspace);
+        List<ProfileDiagnostic> diagnostics = [];
+        ComponentExportResult last = new() { Diagnostics = diagnostics };
+        try
+        {
+            foreach (DesignerWorkspace form in DesignerProjectForms.LoadAll(workspace))
+            {
+                last = Export(form, outputDirectory);
+                diagnostics.AddRange(last.Diagnostics);
+                if (!last.IsValid)
+                {
+                    return new() { Diagnostics = diagnostics };
+                }
+            }
+        }
+        catch (InvalidDataException exception)
+        {
+            diagnostics.Add(new("LVUI4100", ProfileDiagnosticSeverity.Error, "$.component", exception.Message));
+            return new() { Diagnostics = diagnostics };
+        }
+        return new() { OutputDirectory = last.OutputDirectory, ManifestPath = last.ManifestPath, Diagnostics = diagnostics };
+    }
 
     public static ComponentExportResult Export(DesignerWorkspace workspace, string outputDirectory)
     {
@@ -57,17 +85,22 @@ public static class ComponentProjectExporter
             {
                 return new() { Diagnostics = diagnostics };
             }
+            ComponentExportSupport.ComponentNames names = new(
+                workspace.Manifest.CppNamespace, product.ResolvedForm.CppSymbol, scoped);
+            BuiltInFace? face = BuiltInFaces.Find(workspace.Manifest.DefaultFace);
             SortedDictionary<string, byte[]> files = new(StringComparer.Ordinal);
             foreach ((string name, byte[] bytes) in compiled.Files)
             {
-                files.Add(name, scoped && name is "display.hpp" or "resources.hpp"
-                    ? Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(bytes).Replace("namespace lithe::generated",
-                        "namespace lithe::generated::assets::" + product.ResolvedForm.CppSymbol, StringComparison.Ordinal))
-                    : bytes);
+                files.Add(name, name switch
+                {
+                    "display.hpp" or "resources.hpp" => ComponentExportSupport.Retag(bytes, names.AssetsNamespace),
+                    "form.hpp" => ComponentExportSupport.Retag(bytes, names.FormNamespace),
+                    _ => bytes
+                });
             }
             // Retain the existing aliases for source compatibility with applications
             // that already include product_config.hpp. These aliases own no runtime.
-            files.Add("product_config.hpp", ComponentExportSupport.ProductConfiguration(product.ResolvedForm.CppSymbol, requirements, scoped));
+            files.Add("product_config.hpp", ComponentExportSupport.ProductConfiguration(names, requirements, face));
             files.Add("display-definition.json", product.Definition.CanonicalUtf8!);
             files.Add("logical-input.json", product.Input.CanonicalUtf8!);
             files.Add("form.litheview.xml", FormXmlWriter.Write(workspace.Form, workspace.Catalog).Utf8!);
@@ -96,7 +129,7 @@ public static class ComponentProjectExporter
             }
             resources.Append(")\n").Append(sharedResources);
             files.Add("resources.cmake", Encoding.UTF8.GetBytes(resources.ToString()));
-            files.Add("CMakeLists.txt", Encoding.UTF8.GetBytes(scoped ? ComponentCMake.Replace("litheview_generated_component", "litheview_generated_" + product.ResolvedForm.CppSymbol, StringComparison.Ordinal).Replace("LitheView::GeneratedComponent", "LitheView::Form" + product.ResolvedForm.CppSymbol, StringComparison.Ordinal) : ComponentCMake));
+            files.Add("CMakeLists.txt", Encoding.UTF8.GetBytes(ComponentCMake(names, face)));
             string directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(outputDirectory));
             ComponentExportSupport.GuardOutputLocation(workspace, directory);
             ComponentManifest manifest = new()
@@ -111,7 +144,15 @@ public static class ComponentProjectExporter
             {
                 return new() { Diagnostics = diagnostics };
             }
+            if (names.Project is not null)
+            {
+                GuardProjectTarget(directory);
+            }
             Publish(directory, files, manifest, diagnostics);
+            if (names.Project is not null)
+            {
+                PublishProjectTarget(workspace, names.Project, directory);
+            }
             return new() { OutputDirectory = directory, ManifestPath = Path.Combine(directory, ManifestName), Diagnostics = diagnostics };
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
@@ -246,19 +287,70 @@ public static class ComponentProjectExporter
         public required SortedDictionary<string, string> GeneratedFiles { get; init; }
     }
 
-    private const string ComponentCMake = """
-        # Generated UI component. The parent application owns executables and devices.
-        if(NOT TARGET LitheView::Core)
-            find_package(LitheView CONFIG REQUIRED)
-        endif()
-        include("${CMAKE_CURRENT_LIST_DIR}/resources.cmake")
-        add_library(litheview_generated_component INTERFACE)
-        add_library(LitheView::GeneratedComponent ALIAS litheview_generated_component)
-        target_link_libraries(litheview_generated_component INTERFACE LitheView::Core)
-        target_include_directories(litheview_generated_component INTERFACE "${CMAKE_CURRENT_LIST_DIR}")
-        if(LITHEVIEW_SELECTED_RESOURCE_SOURCES)
-            target_sources(litheview_generated_component INTERFACE ${LITHEVIEW_SELECTED_RESOURCE_SOURCES})
-        endif()
+    private static string ComponentCMake(ComponentExportSupport.ComponentNames names, BuiltInFace? face)
+    {
+        string libraries = face is null ? "LitheView::Core" : "LitheView::Core " + face.CMakeTarget;
+        return $$"""
+            # Generated UI component. The parent application owns executables and devices.
+            if(NOT TARGET LitheView::Core)
+                find_package(LitheView CONFIG REQUIRED)
+            endif()
+            include("${CMAKE_CURRENT_LIST_DIR}/resources.cmake")
+            add_library({{names.TargetName}} INTERFACE)
+            add_library({{names.TargetAlias}} ALIAS {{names.TargetName}})
+            target_link_libraries({{names.TargetName}} INTERFACE {{libraries}})
+            target_include_directories({{names.TargetName}} INTERFACE "${CMAKE_CURRENT_LIST_DIR}")
+            if(LITHEVIEW_SELECTED_RESOURCE_SOURCES)
+                target_sources({{names.TargetName}} INTERFACE ${LITHEVIEW_SELECTED_RESOURCE_SOURCES})
+            endif()
 
-        """;
+            """;
+    }
+
+    // One target per UI project. The index lists every screen of the project, whichever screen was
+    // exported, so it is the same bytes each time; an application links this one target. A screen that
+    // has not been generated yet stops the configure step instead of building without it.
+    internal const string ProjectIndexMarker = "# Generated UI project index.";
+
+    // The index sits next to the screens. Refuse before writing anything if that file is somebody else's.
+    private static void GuardProjectTarget(string screenDirectory)
+    {
+        string root = Path.GetDirectoryName(screenDirectory)
+            ?? throw new InvalidDataException("A UI project needs a directory for its screens.");
+        string path = GeneratedFileAccess.Contained(root, "CMakeLists.txt");
+        if (File.Exists(path) && !File.ReadAllText(path).StartsWith(ProjectIndexMarker, StringComparison.Ordinal))
+        {
+            throw new InvalidDataException("Generation would overwrite an unowned file 'CMakeLists.txt' next to the screens.");
+        }
+    }
+
+    private static void PublishProjectTarget(DesignerWorkspace workspace, string project, string screenDirectory)
+    {
+        string root = Path.GetDirectoryName(screenDirectory)
+            ?? throw new InvalidDataException("A UI project needs a directory for its screens.");
+        List<(string Directory, string Symbol)> screens = [];
+        foreach (DesignerWorkspace form in DesignerProjectForms.LoadAll(workspace))
+        {
+            string symbol = FormDocumentResolver.Resolve(form.Form, form.Catalog).Document!.CppSymbol;
+            screens.Add((DesignerProjectForms.Name(form.FormPath), symbol));
+        }
+        screens.Sort((left, right) => string.CompareOrdinal(left.Directory, right.Directory));
+        StringBuilder text = new();
+        text.Append(ProjectIndexMarker).Append(" Do not edit; Generate rewrites it.\n")
+            .Append("if(NOT TARGET LitheView::Core)\n    find_package(LitheView CONFIG REQUIRED)\nendif()\n")
+            .Append("add_library(litheview_ui_").Append(project).Append(" INTERFACE)\n")
+            .Append("add_library(LitheView::Ui::").Append(project).Append(" ALIAS litheview_ui_").Append(project).Append(")\n");
+        foreach ((string directory, string symbol) in screens)
+        {
+            string target = "litheview_" + project + "_" + symbol;
+            text.Append("if(NOT EXISTS \"${CMAKE_CURRENT_LIST_DIR}/").Append(directory).Append("/CMakeLists.txt\")\n")
+                .Append("    message(FATAL_ERROR \"Screen ").Append(directory)
+                .Append(" of UI project ").Append(project).Append(" has not been generated. Generate every screen.\")\n")
+                .Append("endif()\n")
+                .Append("include(\"${CMAKE_CURRENT_LIST_DIR}/").Append(directory).Append("/CMakeLists.txt\")\n")
+                .Append("target_link_libraries(litheview_ui_").Append(project).Append(" INTERFACE ").Append(target).Append(")\n");
+        }
+        string path = GeneratedFileAccess.Contained(root, "CMakeLists.txt");
+        AtomicFileWriter.WriteAllBytes(path, Encoding.UTF8.GetBytes(text.ToString()));
+    }
 }

@@ -137,6 +137,8 @@ struct TextLayoutOptions
     std::uint8_t scale{1U};
     std::uint8_t lineSpacing{0U};
     bool underline{false};
+    // Draw and measure the text as stored, with no XML entity decoding of '&'.
+    bool rawText{false};
 };
 
 class Painter

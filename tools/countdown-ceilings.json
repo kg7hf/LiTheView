@@ -1,0 +1,17 @@
+{
+  "format": 2,
+  "ceilings": {
+    "error-enum-types": 11,
+    "error-enum-types-without-nodiscard": 0,
+    "bool-returning-mutators": 28,
+    "nolint": 16,
+    "cppcheck-suppress": 3
+  },
+  "fingerprints": {
+    "error-enum-types": "ee36b533d9648259",
+    "error-enum-types-without-nodiscard": "483b485a6acdf867",
+    "bool-returning-mutators": "2e2627dfbf8f93ea",
+    "nolint": "5b5f70fdc6f83ce2",
+    "cppcheck-suppress": "6472760ff13c7014"
+  }
+}

@@ -1,0 +1,26 @@
+# Files the cast audit (tools/check_casts.py) does not read, one per line: path | reason.
+# Each is vendor-written or vendor-generated code, copied into an example. Nothing else is skipped
+# except the vendor submodule folders Drivers and Middlewares. A path listed here that does not
+# exist fails the audit. Their type names are still collected, so a cast INTO one of their types
+# is seen in first-party code. Adding a first-party file here is not allowed.
+
+examples/stm32h750b-dk-menu-1-complete/Core/Inc/FreeRTOSConfig.h | FreeRTOS kernel configuration, Amazon copyright, copied from the kernel's template
+examples/stm32h750b-dk-menu-1-complete/Core/Inc/main.h | STM32CubeMX-generated header (STMicroelectronics copyright)
+examples/stm32h750b-dk-menu-1-complete/Core/Inc/stm32h7xx_hal_conf.h | STM32 HAL configuration, STMicroelectronics template
+examples/stm32h750b-dk-menu-1-complete/Core/Inc/stm32h7xx_it.h | STM32CubeMX-generated header (STMicroelectronics copyright)
+examples/stm32h750b-dk-sdr/Core/Inc/FreeRTOSConfig.h | FreeRTOS kernel configuration, Amazon copyright, copied from the kernel's template
+examples/stm32h750b-dk-sdr/Core/Inc/main.h | STM32CubeMX-generated header (STMicroelectronics copyright)
+examples/stm32h750b-dk-sdr/Core/Inc/stm32h7xx_hal_conf.h | STM32 HAL configuration, STMicroelectronics template
+examples/stm32h750b-dk-sdr/Core/Inc/stm32h7xx_it.h | STM32CubeMX-generated header (STMicroelectronics copyright)
+examples/stm32h750b-dk-starter-1/Core/Inc/FreeRTOSConfig.h | FreeRTOS kernel configuration, Amazon copyright, copied from the kernel's template
+examples/stm32h750b-dk-starter-1/Core/Inc/main.h | STM32CubeMX-generated header (STMicroelectronics copyright)
+examples/stm32h750b-dk-starter-1/Core/Inc/stm32h7xx_hal_conf.h | STM32 HAL configuration, STMicroelectronics template
+examples/stm32h750b-dk-starter-1/Core/Inc/stm32h7xx_it.h | STM32CubeMX-generated header (STMicroelectronics copyright)
+examples/stm32h750b-dk-starter-1-complete/Core/Inc/FreeRTOSConfig.h | FreeRTOS kernel configuration, Amazon copyright, copied from the kernel's template
+examples/stm32h750b-dk-starter-1-complete/Core/Inc/main.h | STM32CubeMX-generated header (STMicroelectronics copyright)
+examples/stm32h750b-dk-starter-1-complete/Core/Inc/stm32h7xx_hal_conf.h | STM32 HAL configuration, STMicroelectronics template
+examples/stm32h750b-dk-starter-1-complete/Core/Inc/stm32h7xx_it.h | STM32CubeMX-generated header (STMicroelectronics copyright)
+examples/stm32l4r9i-disco-menu-1/Core/Inc/FreeRTOSConfig.h | FreeRTOS kernel configuration, Amazon copyright, copied from the kernel's template
+examples/stm32l4r9i-disco-menu-1/Devices/display_driver/gfxmmu_lut_390x390_24bpp.h | STMicroelectronics GFXMMU lookup table (data)
+examples/stm32l4r9i-disco-menu-1/Utilities/Fonts/fonts.h | STMicroelectronics BSP utility font header
+examples/stm32l4r9i-disco-menu-1/cmake/hal/stm32l4xx_hal_conf.h | STM32 HAL configuration, STMicroelectronics template

@@ -30,11 +30,48 @@ not application target budgets or linked firmware measurements. The new control 
 file, so applications that do not use it need not link that object's code.
 
 Arm object sizes are `DropDownView` 108 bytes (112-byte gate), `View` 80 and `StaticLayout<16>` 1,884.
-The existing 1,900-byte layout ceiling remains fixed. Aggregate data/BSS remain 16/8 bytes and the
+The existing 1,900-byte layout ceiling remained fixed here (the telemetry views later raised it to
+1,948 bytes; see that section). Aggregate data/BSS remain 16/8 bytes and the
 largest reported stack frame remains 840 bytes. Baseline source/build evidence is under
 `build/dropdown-baseline-c06b623*`; current metrics are under `build/conformance/m33`; size-probe
 assembly is `build/dropdown-size.s`. Validation logs are `build/dropdown-*` and packaged acceptance
 is under `build/vscode-designer/integration-20261017T120204385`.
+
+## Telemetry views allowance (2026-12-18)
+
+The telemetry views (plot, waterfall, axis, marker/range, meter) and the list view raise the archive
+sums and the layout object's RAM. They were added without a recorded size consideration; this section
+is that record. Figures are Arm GNU 14.2, RGB565, against the `58228a1` baseline of 84,594 (standard)
+and 65,264 (round) bytes. The archive sums move by a few bytes with the tree's git state, because the
+fixture's build-info string holds the commit id.
+
+Code cost. The complete Core archive grows by 5,564 bytes of text: 4,758 in `telemetry_views.cpp`
+(its own object file), about 730 in the XML reader and writer (`xml_layout.cpp` +537, `xml_writer.cpp`
++193) and 76 in small hooks in the control and controller sources. The standard fixture grows by a
+further 2,820 bytes, and the round fixture by 6. The standard sum is now 92,978 bytes (+8,384 = 5,564 +
+2,820) and the round sum 70,834 (+5,570 = 5,564 + 6).
+
+Who pays. No Core object refers to `telemetry_views.cpp`, but a `StaticLayout<N>` that does not name
+its kinds is `AllWidgets`, and its `build()` in the program's own object refers to every kind. A program
+that uses the default all-kinds layout therefore pays for every view kind, used or not: the
+`docs/XML_LAYOUT.md` example (run-time XML with a panel, a label and a button, default
+`StaticLayout<8>`) links to 43,372 bytes of text at `77e85b4` and 50,144 now (+6,772) without using a new
+view, and grows by 516 with `WidgetSet<panel, label, button>`. A program that names its kinds, as
+designer-generated forms do, pays only the reader's and writer's share (about 730 bytes, if it reads or
+writes XML layouts) and the RAM below. The standard fixture is the default all-kinds case and pays the
+2,820; the round fixture names its kinds.
+
+RAM cost, paid by every program whatever kinds it names. `StaticLayout<16>` grows from 1,884 to 1,948
+bytes (+64, 4 bytes per slot), measured for Cortex-M33. The compile-time ceiling in
+`src/memory_budget.cpp` was raised from 1,900 to 1,948 bytes in the same change, so the layout now sits
+exactly on its ceiling. The source comment names `ListView` (120 bytes on the target) as the cause.
+
+Allowances. Two named allowances, 5,600 bytes for the views (`litheview_telemetry_views_text_allowance`)
+and 2,900 for the default all-kinds layout in the standard fixture (`litheview_all_kinds_fixture_text_allowance`),
+make the compact-font standard ceiling 93,700 bytes and the round ceiling 74,200 bytes (the views allowance
+only). The generated-font and packed-only Core ceilings measure below their limits (113,141 of 115,200
+and 64,608 to 64,696 of 68,000) and were not changed. The archive totals include code a program may
+never link; the ceilings are regression gates, not a measurement of any firmware image.
 
 ## Follow-up cleanup validation (2026-10-16)
 
@@ -94,6 +131,61 @@ and critical Clang-Tidy, and fails if the analyzer cannot parse the selected com
 headers. Vendor dependencies and generated UI are checked through their own gates;
 this application mode does not claim independent vendor-source analysis.
 
+## Changed-line format and complexity gates
+
+Two Python checks guard new code without touching old code. Both need only Python 3.10 or later, git
+and two pinned tools; install them once into a throwaway environment, from the repository root:
+
+```sh
+python -m venv build/checks-venv
+build/checks-venv/bin/python -m pip install -r tools/requirements-checks.txt
+```
+
+On Windows the interpreter is `build\checks-venv\Scripts\python.exe` and clang-format is
+`build\checks-venv\Scripts\clang-format.exe`. `tools/requirements-checks.txt` pins clang-format 19.1.1
+and lizard 1.24.0. Each script refuses to run with any other version, so results do not differ between
+machines. The commands below use the environment's interpreter and need no activation:
+
+| Gate | Command | Fails when |
+| --- | --- | --- |
+| Format on changed lines | `build/checks-venv/bin/python tools/check_changed_format.py --clang-format build/checks-venv/bin/clang-format` | a line added or changed since the merge base with `origin/main` (committed, uncommitted or in a new file) is not clean under `.clang-format` |
+| Complexity allow-list | `build/checks-venv/bin/python tools/check_complexity.py` | a function in `include` or `src` has cyclomatic complexity over 15 or more than 80 lines and is not on `tools/complexity-allowlist.json`; a listed function got worse, no longer exists, is now within both limits, or improved without its entry being lowered; or the list itself grew or had a figure raised against the list at the merge base |
+| Tests of both checks | `PATH="$PWD/build/checks-venv/bin:$PATH" build/checks-venv/bin/python -m unittest discover -s tests/scripts -v` | a check no longer behaves as described here (the format tests run the pinned clang-format from `PATH`) |
+
+Both checks compare with the merge base with `main`, so that commit must be fetched (in CI, fetch full history); a missing base is an error, never a pass. `--base <ref>` names another comparison point
+(a push to `main` can use the previous commit). Exit status 0 is a pass, 1 a finding, 2 a tool, repository
+or list-file problem.
+
+**Format.** Only changed lines of `.cpp`, `.hpp` and `.h` files in `include`, `src` and `tests` are
+checked; 26 files there are not clean today and are left as they are, never reformatted as a whole. The
+directories may be named on the command line as plain repository-relative directories (`src`,
+`include/lithe`); anything else (`./src`, `src\`, an absolute path, a directory that does not exist) is an
+error. A failure prints clang-format's findings and the exact `clang-format -i --lines=...` command that
+fixes them.
+
+**Complexity.** The allow-list names every function over a limit today with its recorded figures
+(complexity and lines, measured by lizard over `include` and `src`). It can only shrink: remove an entry
+when its function is fixed or deleted and lower it when it improves, in a pull request of its own that
+says why. The check compares the list with the one at the merge base: the number of entries may not rise
+and the figure of an entry that exists at the base may not rise, so regenerating the list cannot hide a
+regression. Re-keying an entry after a signature change or a file move (one out, one in, same figures or
+lower) is a list edit the reviewer sees and judges; it is never a way to add a function. A base without a
+list (the pull request that introduced it) is allowed and says so.
+`python tools/check_complexity.py --measure` prints the list for the code as it is, for review only; the
+check never writes the file.
+
+**Known limits.**
+
+- Adding an include to a file whose include block is not sorted today makes clang-format flag the
+  neighbouring include lines.
+- A change that only deletes lines is not checked.
+- A lambda at namespace scope is not measured by lizard.
+- The format check does not cover `examples`, `resources/fonts` or the designer templates; the complexity
+  check does not cover `tests`, `tools` or `examples`.
+- Generated files under `tests/designer-fixtures` are in the format scope and are not clean today.
+
+Both run in CI (the `checks` job of `conformance.yml`, see "Continuous integration" below and docs/CI.md).
+
 ## One-command local gate
 
 From PowerShell, with the Arm GNU Toolchain on `PATH`, in `STM32_TOOLCHAIN_ROOT`, or supplied explicitly:
@@ -148,7 +240,7 @@ The baseline is retained under `build/text-events-baseline-build`; current metri
 are under `build/conformance/m33`.
 
 Arm size probes measure `TextFieldView` at 104 -> 116 bytes and `StaticLayout<16>`
-at 1,820 -> 1,884 bytes. The existing 1,900-byte layout ceiling stays fixed; a new
+at 1,820 -> 1,884 bytes. The existing 1,900-byte layout ceiling stayed fixed here (raised to 1,948 bytes by the telemetry views); a new
 116-byte text-field gate prevents further growth. `View` stays at 80 bytes. Explicit
 caller-owned draft and rollback buffers are additional application storage. Probe
 assembly is retained in `build/text-size-{before,after}.s`.
@@ -282,6 +374,10 @@ A golden may change only with a reviewed rendering-contract change. Record the v
 both the expected signature and relevant reference evidence; never refresh a golden merely to make a
 failure disappear.
 
+The widgets the terminal's first page uses, and the designer smoke form, have committed reference images
+instead of signatures, compared pixel for pixel; see [GOLDEN_FRAMES.md](GOLDEN_FRAMES.md) for the images
+and for how a reviewer approves a change to one.
+
 The 240 by 240 round example has RGB565 signatures for both configured font choices:
 
 | Font backend | Scene | RGB565 CRC-32 |
@@ -318,10 +414,10 @@ The U545 Cortex-M33 cross-build generates GCC `.su` stack-usage records and
 
 | Metric | Ceiling |
 | --- | ---: |
-| Standard XML/MVC profile aggregate text (compact font, alpha1 animation) | 85,200 bytes |
+| Standard XML/MVC profile aggregate text (compact font, alpha1 animation) | 93,700 bytes |
 | Standard XML/MVC profile aggregate text (generated fonts, alpha1 animation) | 115,200 bytes |
 | Standard XML/MVC indexed4 animation adjustment | +21,000 bytes |
-| Round specialized profile aggregate text | 68,600 bytes |
+| Round specialized profile aggregate text | 74,200 bytes |
 | Aggregate initialized data | 256 bytes |
 | Aggregate archive BSS | 256 bytes |
 | Largest statically bounded function stack frame | 4,096 bytes |
@@ -338,6 +434,14 @@ Both report 16 bytes initialized data, 8 bytes archive BSS, and an 840-byte maxi
 frame. These Arm GNU 14.3.1 measurements supersede the older checkpoints for current size comparisons;
 the implementation and audit records retain that history. The corresponding target catalogue profiles
 and canonical identity locks match these archive ceilings. Application budgets remain independent.
+
+The compact-profile measurements after the telemetry views (Arm GNU 14.2, RGB565, a checkout) are
+92,978 bytes standard and 70,834 bytes round, with 16/8 bytes of data/BSS and an 840-byte largest frame.
+
+A ceiling is raised only by a named allowance, recorded in `CMakeLists.txt` and here with the feature's
+measured cost and who pays it; a feature that needs room says so in the change that adds it. The gate
+exists so that what goes into the library is written well and its cost on small targets is considered
+when it is added, not discovered later.
 
 The build fails if a ceiling is exceeded or GCC reports an unbounded dynamic stack frame. The standard
 profile ceiling first increased from 60,000 to 66,000 after the scene/gesture core measured 65,097
@@ -363,15 +467,17 @@ cross-build measurements only; the M4 images have not been programmed or execute
 
 `.github/workflows/conformance.yml` defines one workflow with:
 
-- Debug and Release host builds and package-consumer tests on Windows and Linux;
+- Debug and Release host builds and package-consumer tests on Linux (GCC) and Windows (MSVC);
 - offline Cortex-M33 and Cortex-M7 Arm GNU cross-builds with JSON budget metrics printed in the log;
   and
-- compiler, Cppcheck, and critical Clang-Tidy gates.
+- compiler, Cppcheck, and critical Clang-Tidy gates;
+- the script tests, the changed-line format check and the complexity allow-list check; and
+- `Merge gate`, a last job that fails unless every other job succeeded.
 
-The workflow is manual-only: pushes and pull requests do not trigger it. Its dispatch form selects
-`host`, `arm`, `static-analysis`, or `all`, with `host` as the conservative default. Run only the scope
-needed for the evidence being collected. Do not schedule it routinely, and do not assume a local runner
-is free: the same matrix can contend with the other projects on a shared development PC.
+The workflow runs on every pull request and on every push to `main`, on this repository's self-hosted
+runners only (never a GitHub-hosted runner), and it can still be started by hand: a manual run takes
+no inputs and runs every job. The jobs, the runner labels, the tools
+each runner needs and the single required check, `Merge gate`, are described in docs/CI.md.
 
 All first-party host and cross-build warnings are treated as errors. GCC and Clang builds include
 `-Wdouble-promotion`. Vendor/generated code is excluded from first-party analysis rather than rewritten

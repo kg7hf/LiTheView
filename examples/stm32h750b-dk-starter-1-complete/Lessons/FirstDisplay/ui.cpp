@@ -12,6 +12,7 @@
 #include "starter_form.hpp"
 
 #include <concepts>
+#include <tuple>
 
 namespace starter::ui
 {
@@ -77,7 +78,7 @@ std::expected<void, Error> update() noexcept
             const auto read = readPointer();
             if (!read)
             {
-                (void)form.controller()->cancelPointerCapture();
+                std::ignore = form.controller()->cancelPointerCapture();
                 return std::unexpected(read.error());
             }
             if (!read->has_value())
@@ -87,7 +88,7 @@ std::expected<void, Error> update() noexcept
             const auto sample = **read;
             if (sample.cancelled)
             {
-                (void)form.controller()->cancelPointerCapture();
+                std::ignore = form.controller()->cancelPointerCapture();
                 pressed = false;
                 continue;
             }
@@ -95,7 +96,7 @@ std::expected<void, Error> update() noexcept
                                                          : lithe::PointerPhase::pressed)
                                               : lithe::PointerPhase::released;
             pressed = sample.pressed;
-            (void)application.handlePointer(lithe::PointerEvent{{sample.x, sample.y}, phase, 0U});
+            std::ignore = application.handlePointer(lithe::PointerEvent{{sample.x, sample.y}, phase, 0U});
         }
     }
     if (!application.render())

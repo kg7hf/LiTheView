@@ -398,7 +398,10 @@ void View::render(Painter& painter, Point parentOrigin, bool force) noexcept
         renderClip = intersect(renderClip, mDirtyRegion);
     }
     painter.setClip(renderClip);
-    if (redraw)
+    // A view whose clipped area is empty cannot change a pixel, so its drawing code does not run.
+    // Widget drawing code does plain integer arithmetic on its frame; this keeps a frame placed far
+    // outside the surface from ever reaching it.
+    if (redraw && !renderClip.empty())
     {
         drawSelf(painter, absolute);
     }

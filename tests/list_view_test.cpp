@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <string>
 #include <string_view>
+#include <tuple>
 
 namespace
 {
@@ -94,7 +95,7 @@ void behavior()
     controller.activate();
     check(controller.focusedView() == &list, "list focuses");
     for (int n = 0; n < 10; ++n)
-        (void)controller.handleKey(lithe::Key::down);
+        std::ignore = controller.handleKey(lithe::Key::down);
     check(list.selectedIndex() == 7U && list.firstVisibleIndex() == 5U && events.changes == 7 &&
               events.activations == 0,
           "bounded keyboard selection scrolls hidden items without activation");
@@ -136,20 +137,20 @@ void pointerScrolling()
     lithe::ViewController controller{root, events};
     controller.activate();
     for (int n = 0; n < 8; ++n)
-        (void)controller.handlePointer(lithe::Point{195, 100});
+        std::ignore = controller.handlePointer(lithe::Point{195, 100});
     check(list.selectedIndex() == 5U && list.firstVisibleIndex() == 3U && events.changes == 5 &&
               events.activations == 0,
           "touch scroll exposes hidden rows without activating");
     check(controller.handlePointer(lithe::Point{20, 24}) && list.selectedIndex() == 3U &&
               events.activations == 0,
           "tap maps scrolled row to stable index");
-    (void)controller.handlePointer({{20, 24}, lithe::PointerPhase::pressed, 0U});
-    (void)controller.handlePointer({{20, 64}, lithe::PointerPhase::moved, 0U});
-    (void)controller.handlePointer({{20, 64}, lithe::PointerPhase::released, 0U});
+    std::ignore = controller.handlePointer({{20, 24}, lithe::PointerPhase::pressed, 0U});
+    std::ignore = controller.handlePointer({{20, 64}, lithe::PointerPhase::moved, 0U});
+    std::ignore = controller.handlePointer({{20, 64}, lithe::PointerPhase::released, 0U});
     check(list.selectedIndex() == 3U && events.activations == 0,
           "drag between rows cancels the selection");
-    (void)controller.handlePointer({{20, 24}, lithe::PointerPhase::pressed, 0U});
-    (void)controller.cancelPointerCapture();
+    std::ignore = controller.handlePointer({{20, 24}, lithe::PointerPhase::pressed, 0U});
+    std::ignore = controller.cancelPointerCapture();
     check(list.selectedIndex() == 3U && events.activations == 0,
           "pointer cancellation does not activate");
     check(controller.handleKey(lithe::Key::select) && events.activations == 1 &&

@@ -1,12 +1,24 @@
 # LiTheView agent handoff
 
-## Clean public history
+## Reusable selectable list and Load integration (2026-10-23, local)
 
-This checkout belongs to the new public source history. Older checkpoint hashes
-below refer to private development history and must not be fetched as dependencies.
-Use the current `.gitmodules`, build presets and
-[publication validation record](PUBLICATION_VALIDATION.md). The owner's
-retained local exercise work is outside this public snapshot.
+Core now has a bounded `ListView` with borrowed items, silent application updates,
+visible-row scrolling, and distinct `SelectionChange` and `ItemActivation` events.
+The widget catalog, generated C++ form, service handler discovery and native
+preview support it. The H750 completed Load page uses the generated list and its
+typed handlers; its handwritten `SelectionList` duplicate was removed. The
+application still owns the catalog IDs, selection model and navigation FSM.
+
+Validation in this checkout: four focused CTest targets pass, including the
+StaticLayout footprint ceiling; the H750 Load check compiled and passed against
+the current core; designer service 959/959 with the native worker; VS Code
+extension 97/97 with TEMP set to the workspace build folder. Designer Core
+passed 101/102; its one failure is the restricted PowerShell AuthorizationManager
+blocking the pre-existing bitmap converter test. The menu's vendor and LiTheView
+submodules are uninitialized here, so default preset builds and a new hardware
+flash remain pending. No local starter files were edited. The next graphics
+control contract is a data table with stable row/cell IDs; this list does not
+change `TableView` into that control.
 
 ## Tiny Gecko publication scope and glass guide (2026-10-17, America/New_York)
 
@@ -361,7 +373,7 @@ startup reads show ready=1, assertion=0 and advancing task heartbeats. On 2026-1
 owner confirmed both Volume builds work correctly: +/- updates percentage and shading,
 Back/reopen retains the value, and L4R9 joystick left/right adjusts while up/down and
 center control focus/activation. This closes the physical Volume interaction check;
-the idle touch-bus and transparent-sibling redraw issues remain open. Exact loaded ELFs/hashes/logs are in
+the idle touch-bus issue remains open; the transparent-sibling redraw issue was already fixed in `6bb9046` and is pinned by `tests/transparent_sibling_test.cpp`. Exact loaded ELFs/hashes/logs are in
 `build/menu-validation/volume-20261017/hardware-run/`. The L4 exercise sources are in
 its ignored `build/volume-tutorial-validation/Tasks/`; its source and build output are
 blank again. The prior evidence above is preserved. No dependency pins changed.
@@ -369,8 +381,11 @@ blank again. The prior evidence above is preserved. No dependency pins changed.
 A core redraw issue was exposed: a transparent label dirties a bounded root region that
 can clip away an independently dirty progress sibling and clear its dirty flag. The Volume
 lesson explicitly gives the changing label an opaque background matching the panel;
-its native progress-pixel tests pass. The core transparent-sibling case remains open,
-with a minimal reproduction at `build/menu-validation/volume-20261017/transparent-sibling-repro.md`.
+its native progress-pixel tests pass. The core transparent-sibling case is closed: the cause was
+that an opaque view stopped passing its dirty region up to its parents, so a transparent sibling's
+bounded region at the root left the opaque one out of the clip and cleared its flag. `6bb9046` made
+every view pass its region up; `tests/transparent_sibling_test.cpp` now fails on the old rule and
+passes on the current one.
 Existing starter work is unchanged against all 331 files inventoried for this pass.
 
 Playback is now implemented (2026-10-17): Home has a custom PlayPauseButton and separate
@@ -429,8 +444,9 @@ board remains on completed firmware. Its completed exercise sources are in the a
 build/load-tutorial-validation/Tasks/. All 331 original starter hashes remain unchanged.
 The owner authorized publishing the menu examples and tutorials after physical scrolling
 acceptance. No library/vendor dependency pins changed during validation. Existing I2C and redraw issues
-remain open. Next work can assess promoting the demonstrated list contract into the core;
-TableView currently remains a ScrollView subclass, not a selectable multi-column table.
+remain open. This was the earlier example-specific list; the later reusable
+implementation is recorded at the top of this handoff. `TableView` remains a
+ScrollView subclass, not a selectable multi-column table.
 
 Use H750 as the completed reference and extend the guided round-display L4R9 lessons in
 small steps. Existing starter-1 work stays intact. These lessons do not imply real audio or

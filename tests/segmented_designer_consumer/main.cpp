@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Paul R. Decker
 // SPDX-License-Identifier: GPL-3.0-only
-#include "UI/presenter.hpp"
 #include "Tests/reference_encoder.hpp"
+#include "UI/presenter.hpp"
 #include "piece.hpp"
 #include "status.hpp"
 #include "tiny.hpp"
 
 #include <array>
 #include <cstdio>
+#include <tuple>
 
 namespace generated = lithe_generated::screen_presentation;
 namespace status = lithe_generated::screen_status;
@@ -70,7 +71,7 @@ int main()
         unsigned remaining = history;
         for (unsigned step = 0; step < 8; ++step)
         {
-            (void)menu.dispatch(events[remaining % 4U]);
+            std::ignore = menu.dispatch(events[remaining % 4U]);
             remaining /= 4U;
             if (!compare(tiny::present(menu)))
                 return 6;

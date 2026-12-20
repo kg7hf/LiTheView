@@ -39,7 +39,7 @@ struct Presentation
     }
     return {"", 0, volume};
 }
-[[nodiscard]] inline std::optional<Frame> encodePresentation(const Presentation& view) noexcept
+[[nodiscard]] inline std::optional<Frame> encodePresentation([[maybe_unused]] const Presentation& view) noexcept
 {
 #if TINY_HAS_UI
     // Field names are the designer contract. Menu state and draft/save/cancel stay above it.
@@ -48,7 +48,6 @@ struct Presentation
                                                 .field_volumePercent = view.volumePercent});
 #else
     // Before the authoring lesson, the application runs with all electrodes off.
-    (void)view;
     return Frame{};
 #endif
 }

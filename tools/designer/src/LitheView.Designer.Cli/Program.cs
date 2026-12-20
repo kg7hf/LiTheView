@@ -218,14 +218,22 @@ internal static class Program
             arguments[1] == "render")
         {
             List<string> inputSpecifications = [];
+            string? face = null;
             for (int index = 6; index < arguments.Length; index += 2)
             {
-                if (arguments[index] != "--input")
+                if (arguments[index] == "--face" && face is null && BuiltInFaces.IsKnown(arguments[index + 1]))
+                {
+                    face = arguments[index + 1];
+                }
+                else if (arguments[index] == "--input")
+                {
+                    inputSpecifications.Add(arguments[index + 1]);
+                }
+                else
                 {
                     WriteUsage();
                     return UsageExitCode;
                 }
-                inputSpecifications.Add(arguments[index + 1]);
             }
             if (!PreviewInputScript.TryParse(inputSpecifications, out PreviewInput[] inputs, out string inputError))
             {
@@ -237,7 +245,8 @@ internal static class Program
                 arguments[3],
                 arguments[4],
                 arguments[5],
-                inputs).GetAwaiter().GetResult();
+                inputs,
+                face).GetAwaiter().GetResult();
         }
 
         WriteUsage();
@@ -1294,7 +1303,8 @@ internal static class Program
         string surfacePath,
         string workerPath,
         string outputPath,
-        IReadOnlyList<PreviewInput> inputs)
+        IReadOnlyList<PreviewInput> inputs,
+        string? face)
     {
         DisplaySurfaceLoadResult surface = DisplaySurfaceProfileLoader.LoadFile(surfacePath);
         WriteDiagnostics(surface.Diagnostics);
@@ -1318,7 +1328,7 @@ internal static class Program
         {
             await using PreviewWorkerClient client = new(workerPath);
             PreviewFrame frame = await client.RenderAsync(
-                new PreviewRenderRequest(descriptor, snapshot, inputs),
+                new PreviewRenderRequest(descriptor, snapshot, inputs, DefaultFace: face),
                 timeout: TimeSpan.FromSeconds(10)).ConfigureAwait(false);
             if (frame.Status != PreviewStatus.Ok)
             {
@@ -1459,6 +1469,6 @@ internal static class Program
             "<display-definition.json> <logical-input.json> <widgets.json>");
         Console.Error.WriteLine(
             "  preview render <form.xml> <display-surface.json> <worker.exe> <frame.raw> " +
-            "[--input <focus|next|previous|select|key:K|press:X,Y|move:X,Y|release:X,Y|cancel:X,Y|elapsed:MS>]...");
+            "[--face <built-in face id>] [--input <focus|next|previous|select|key:K|press:X,Y|move:X,Y|release:X,Y|cancel:X,Y|elapsed:MS>]...");
     }
 }

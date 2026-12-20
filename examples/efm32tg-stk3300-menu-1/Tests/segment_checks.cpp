@@ -4,6 +4,7 @@
 #include "Tests/reference_encoder.hpp"
 
 #include <cstdio>
+#include <tuple>
 namespace
 {
 int failures{};
@@ -68,20 +69,20 @@ int main()
     }
     check(!tiny::encodePresentation({"PLAY", 0, 101}), "invalid presentation ring rejected");
     tiny::Menu edit;
-    (void)edit.dispatch(tiny::Event::next);
-    (void)edit.dispatch(tiny::Event::select);
+    std::ignore = edit.dispatch(tiny::Event::next);
+    std::ignore = edit.dispatch(tiny::Event::select);
     for (unsigned i = 0; i < 20; ++i)
-        (void)edit.dispatch(tiny::Event::next);
+        std::ignore = edit.dispatch(tiny::Event::next);
     check(tiny::present(edit).volumePercent == 70 && edit.volume() == 50, "ring follows draft");
-    (void)edit.dispatch(tiny::Event::back);
+    std::ignore = edit.dispatch(tiny::Event::back);
     check(tiny::present(edit).volumePercent == 50, "cancel restores committed ring");
-    (void)edit.dispatch(tiny::Event::select);
+    std::ignore = edit.dispatch(tiny::Event::select);
     for (unsigned i = 0; i < 20; ++i)
-        (void)edit.dispatch(tiny::Event::next);
-    (void)edit.dispatch(tiny::Event::select);
+        std::ignore = edit.dispatch(tiny::Event::next);
+    std::ignore = edit.dispatch(tiny::Event::select);
     check(tiny::present(edit).volumePercent == 70 && edit.volume() == 70, "save retains ring");
-    (void)edit.dispatch(tiny::Event::next);
-    (void)edit.dispatch(tiny::Event::select);
+    std::ignore = edit.dispatch(tiny::Event::next);
+    std::ignore = edit.dispatch(tiny::Event::select);
     check(tiny::present(edit).volumePercent == 70, "ring retained in setup");
     // Every reachable presentation must encode, including all volume drafts.
     for (unsigned sequence = 0; sequence < 65536; ++sequence)
@@ -92,7 +93,7 @@ int main()
         {
             constexpr std::array events{
                 tiny::Event::previous, tiny::Event::next, tiny::Event::select, tiny::Event::back};
-            (void)menu.dispatch(events[code % 4U]);
+            std::ignore = menu.dispatch(events[code % 4U]);
             code /= 4U;
             const auto model = tiny::present(menu);
             const auto generated = tiny::encodePresentation(model);
@@ -109,7 +110,7 @@ int main()
     {
         auto reference = tiny::reference::encode("INFO", value);
         if (reference)
-            (void)tiny::reference::setVolumeRing(*reference, 50);
+            std::ignore = tiny::reference::setVolumeRing(*reference, 50);
         check(tiny::encodePresentation({"INFO", value, 50}) == reference, "generated full numeric range");
     }
     std::printf("Segment checks: %d failures\n", failures);

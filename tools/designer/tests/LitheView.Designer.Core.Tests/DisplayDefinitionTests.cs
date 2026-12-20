@@ -16,7 +16,7 @@ internal static class DisplayDefinitionTests
         LogicalInputConfigurationLoadResult inputs = LogicalInputConfigurationLoader.LoadFile(inputPath);
         Require(inputs.IsValid, "Separate logical input fixture did not load.");
         string[] files = Directory.GetFiles(root, "*.json").Order(StringComparer.Ordinal).ToArray();
-        Require(files.Length == 6, "Six explicit display definition fixtures are required.");
+        Require(files.Length == 7, "Seven explicit display definition fixtures are required.");
         foreach (string file in files)
         {
             DisplayDefinitionLoadResult loaded = DisplayDefinitionProfileLoader.LoadFile(file);

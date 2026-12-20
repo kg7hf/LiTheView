@@ -28,7 +28,16 @@ public:
     {
         return mText;
     }
+    // Replaces the borrowed text and always repaints, also when the view equals
+    // the old one: a buffer rewritten in place is the same view with new content.
     void setText(std::string_view text) noexcept;
+    // Raw text is drawn as stored: "&amp;" shows five characters and "<" is a
+    // plain character. The default decodes the XML entities the designer writes.
+    void setRawText(bool raw) noexcept;
+    bool rawText() const noexcept
+    {
+        return mRawText;
+    }
 
 protected:
     void drawSelf(Painter& painter, Rect absoluteFrame) noexcept override;
@@ -36,6 +45,7 @@ protected:
 private:
     const Font& mFont;
     std::string_view mText;
+    bool mRawText{false};
 };
 
 // Momentary buttons are non-latching: they show the pressed state only while a
@@ -172,7 +182,7 @@ private:
 // Application-owned, bounded group. Attach after form.build(). Group and controls
 // may be destroyed in either order; neither can be copied or moved. add() rejects
 // duplicate membership and conflicting initial selections without changing state.
-enum class RadioGroupError
+enum class [[nodiscard]] RadioGroupError
 {
     alreadyGrouped,
     capacityExceeded,
@@ -203,7 +213,7 @@ private:
     RadioButtonView* mSelected{nullptr};
 };
 
-enum class TextEditError : std::uint8_t
+enum class [[nodiscard]] TextEditError : std::uint8_t
 {
     storageUnavailable,
     notEditing,

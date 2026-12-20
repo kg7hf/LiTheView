@@ -119,7 +119,7 @@ struct AlarmTime final
         {
             ViewSpec& spec = result[1U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {16, 12, 448, 24};
             spec.text = "ALARM TIME";
@@ -128,7 +128,7 @@ struct AlarmTime final
             ViewSpec& spec = result[2U];
             spec.kind = ViewKind::wheelPicker;
             spec.style.states = &kStateStyles[2U];
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.accent = Color::fromLegacyValue(0x00df6c2dU);
             spec.style.background = Color::fromLegacyValue(0x00402818U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
@@ -142,7 +142,7 @@ struct AlarmTime final
             ViewSpec& spec = result[3U];
             spec.kind = ViewKind::wheelPicker;
             spec.style.states = &kStateStyles[3U];
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.accent = Color::fromLegacyValue(0x00df6c2dU);
             spec.style.background = Color::fromLegacyValue(0x00402818U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
@@ -156,7 +156,7 @@ struct AlarmTime final
             ViewSpec& spec = result[4U];
             spec.kind = ViewKind::wheelPicker;
             spec.style.states = &kStateStyles[4U];
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.accent = Color::fromLegacyValue(0x00df6c2dU);
             spec.style.background = Color::fromLegacyValue(0x00402818U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
@@ -171,7 +171,7 @@ struct AlarmTime final
         {
             ViewSpec& spec = result[5U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {16, 232, 272, 24};
             spec.text = "PUSH TO EDIT, TURN TO SCROLL";
@@ -180,7 +180,7 @@ struct AlarmTime final
             ViewSpec& spec = result[6U];
             spec.kind = ViewKind::button;
             spec.style.states = &kStateStyles[6U];
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00553a28U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {304, 224, 160, 40};

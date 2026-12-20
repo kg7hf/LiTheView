@@ -76,14 +76,14 @@ struct ControlEvents final
         {
             ViewSpec& spec = result[1U];
             spec.kind = ViewKind::checkbox;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.frame = {0, 0, 100, 24};
             spec.text = "ENABLE";
         }
         {
             ViewSpec& spec = result[2U];
             spec.kind = ViewKind::radio;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.frame = {0, 30, 100, 24};
             spec.checked = true;
             spec.text = "ONE";
@@ -91,14 +91,14 @@ struct ControlEvents final
         {
             ViewSpec& spec = result[3U];
             spec.kind = ViewKind::radio;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.frame = {100, 30, 100, 24};
             spec.text = "TWO";
         }
         {
             ViewSpec& spec = result[4U];
             spec.kind = ViewKind::picker;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.frame = {0, 60, 200, 30};
             spec.text = "ONE|TWO|THREE";
             spec.wraps = false;
@@ -106,7 +106,7 @@ struct ControlEvents final
         {
             ViewSpec& spec = result[5U];
             spec.kind = ViewKind::wheelPicker;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.frame = {0, 100, 120, 120};
             spec.text = "ONE|TWO|THREE";
             spec.rowHeight = 24U;
@@ -115,14 +115,14 @@ struct ControlEvents final
         {
             ViewSpec& spec = result[6U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.frame = {220, 0, 120, 24};
             spec.text = "OFF";
         }
         {
             ViewSpec& spec = result[7U];
             spec.kind = ViewKind::button;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.buttonBehavior = ButtonBehavior::toggle;
             spec.frame = {220, 60, 100, 30};
             spec.text = "TOGGLE";

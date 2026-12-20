@@ -24,6 +24,9 @@ public sealed partial class PreviewWorkerClient : IAsyncDisposable
         _workerPath = Path.GetFullPath(workerPath);
     }
 
+    // Lets a test hold the gate the way a request in flight does.
+    internal SemaphoreSlim RequestGate => _gate;
+
     public bool IsRunning => _process is { HasExited: false };
 
     public int? WorkerProcessId => _process is { HasExited: false } process ? process.Id : null;
@@ -38,7 +41,7 @@ public sealed partial class PreviewWorkerClient : IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await AcquireGateAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             return await EnsureStartedLockedAsync(cancellationToken).ConfigureAwait(false);
@@ -58,7 +61,7 @@ public sealed partial class PreviewWorkerClient : IAsyncDisposable
         ThrowIfDisposed();
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(timeout, TimeSpan.Zero);
         int frameBytes = request.Surface.RequiredFrameBytes();
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await AcquireGateAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             await EnsureStartedLockedAsync(cancellationToken).ConfigureAwait(false);
@@ -163,6 +166,40 @@ public sealed partial class PreviewWorkerClient : IAsyncDisposable
         finally
         {
             _gate.Release();
+        }
+    }
+
+    // Takes the gate for a request. A cancellation while the request waits for the gate surfaces the
+    // way a cancellation during a render does: a PreviewWorkerException, and the isolated worker is
+    // terminated (the next request starts a clean one). The worker is never killed under a request
+    // in flight, so the gate is taken without the token first and the caller's request that holds it
+    // finishes or times out before the termination. Without this, whether a cancelled caller saw
+    // that exception or a raw OperationCanceledException depended on how far the call had got when
+    // the token fired.
+    private async ValueTask AcquireGateAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
+        {
+            await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                ulong requestId = NextRequestId();
+                LastFailedRequestId = requestId;
+                await TerminateLockedAsync().ConfigureAwait(false);
+                throw new PreviewWorkerException(
+                    $"Preview request {requestId} was cancelled before it reached the worker; " +
+                    "the isolated worker was terminated.",
+                    requestId,
+                    exception);
+            }
+            finally
+            {
+                _gate.Release();
+            }
         }
     }
 

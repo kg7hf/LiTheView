@@ -34,7 +34,8 @@ internal sealed partial class DesignerService
             formId = workspace.Form.Id,
             handlerPath,
             className = scoped ? resolved.Document.CppSymbol + "Form" : "Form",
-            baseType = scoped ? "lithe::generated::" + resolved.Document.CppSymbol : "lithe::simulator::Form",
+            baseType = scoped ? "lithe::generated::" + (workspace.Manifest.CppNamespace is { } project ? project + "::" : "") + resolved.Document.CppSymbol
+                : "lithe::simulator::Form",
             include,
             handlers = resolved.Document.Components.SelectMany(item =>
                 ControlEventCatalog.For(item.Widget.RuntimeKind).Select(descriptor => new

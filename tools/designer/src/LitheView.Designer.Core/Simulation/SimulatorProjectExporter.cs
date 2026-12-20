@@ -74,7 +74,8 @@ public static class SimulatorProjectExporter
             {
                 files.Add(path, bytes);
             }
-            files.Add("product_config.hpp", ComponentExportSupport.ProductConfiguration(product.ResolvedForm.CppSymbol, requirements));
+            files.Add("product_config.hpp", ComponentExportSupport.ProductConfiguration(
+                new(null, product.ResolvedForm.CppSymbol, false), requirements, null));
             files.Add("display-definition.json", product.Definition.CanonicalUtf8!);
             files.Add("logical-input.json", product.Input.CanonicalUtf8!);
             files.Add("form.litheview.xml", FormXmlWriter.Write(workspace.Form, workspace.Catalog).Utf8!);

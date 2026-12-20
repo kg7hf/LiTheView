@@ -91,7 +91,7 @@ struct MainForm final
             ViewSpec& spec = result[1U];
             spec.kind = ViewKind::button;
             spec.style.states = &kStateStyles[1U];
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.accent = Color::fromLegacyValue(0x00df6c2dU);
             spec.style.background = Color::fromLegacyValue(0x00223344U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
@@ -102,7 +102,7 @@ struct MainForm final
         {
             ViewSpec& spec = result[2U];
             spec.kind = ViewKind::textField;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.resource = "device-name";
             spec.frame = {8, 52, 464, 32};
             spec.maxLength = 23U;
@@ -111,7 +111,7 @@ struct MainForm final
         {
             ViewSpec& spec = result[3U];
             spec.kind = ViewKind::softkey;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.frame = {0, 240, 480, 32};
             spec.leftAction = 100U;
             spec.text = "BACK";

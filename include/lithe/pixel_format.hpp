@@ -66,12 +66,9 @@ template <> struct PixelFormatTraits<PixelFormat::rgb565>
 
     static constexpr Color read(std::span<const std::byte> data, std::size_t offset) noexcept
     {
-        const auto low = std::to_integer<std::uint16_t>(data[offset]);
-        const auto high = std::to_integer<std::uint16_t>(data[offset + 1U]);
-        Rgb565Pixel value = high;
-        value <<= detail::kBitsPerByte;
-        value |= low;
-        return Color::fromRgb565(value);
+        const auto low = std::to_integer<std::uint32_t>(data[offset]);
+        const auto high = std::to_integer<std::uint32_t>(data[offset + 1U]);
+        return Color::fromRgb565(detail::lowHalfword((high << detail::kBitsPerByte) | low));
     }
 
     static constexpr void write(std::span<std::byte> data, std::size_t offset, Color color) noexcept
@@ -269,7 +266,10 @@ private:
         {
             return color.red < color.green ? color.red : color.green;
         }
-        return color.red;
+        else
+        {
+            return color.red;
+        }
     }
 
     static constexpr std::uint32_t redComponent(Color color) noexcept
@@ -278,7 +278,10 @@ private:
         {
             return std::uint32_t{color.red} - yellowComponent(color);
         }
-        return color.red;
+        else
+        {
+            return color.red;
+        }
     }
 };
 

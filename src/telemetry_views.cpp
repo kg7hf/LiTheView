@@ -4,6 +4,9 @@
 #include "lithe/telemetry_views.hpp"
 
 #include "lithe/detail/arithmetic.hpp"
+#include "lithe/detail/index.hpp"
+#include "lithe/detail/number.hpp"
+#include "lithe/detail/representation.hpp"
 
 #include <algorithm>
 
@@ -211,11 +214,13 @@ void MeterView::drawSelf(Painter& painter, Rect absoluteFrame) noexcept
     const bool showScale = absoluteFrame.height >= 16 && !mTicks.empty();
     const std::int32_t barHeight = absoluteFrame.height - (showScale ? 12 : 0);
     const Rect bar{absoluteFrame.x, absoluteFrame.y, absoluteFrame.width, barHeight};
-    const std::int64_t numerator =
-        std::int64_t(std::clamp(mReading, mMinimum, mMaximum)) - mMinimum;
-    const std::int64_t denominator = std::int64_t(mMaximum) - mMinimum;
+    const std::int64_t clampedReading = std::clamp(mReading, mMinimum, mMaximum);
+    const std::int64_t minimum = mMinimum;
+    const std::int64_t maximum = mMaximum;
+    const std::int64_t numerator = clampedReading - minimum;
+    const std::int64_t denominator = maximum - minimum;
     // The quotient is in [0, 65535] even for the full signed 32-bit range.
-    const auto position = std::uint16_t(numerator * 65535 / denominator);
+    const auto position = detail::saturatingNarrow<std::uint16_t>(numerator * 65535 / denominator);
     const std::int32_t filled = detail::multiplyDivide(position, bar.width, 65535);
     if (filled > 0)
         painter.fillRect({bar.x, bar.y, filled, bar.height}, colors.accent);
@@ -311,7 +316,7 @@ void PlotView::drawSelf(Painter& painter, Rect absoluteFrame) noexcept
         return;
 
     const Style colors = resolvedStyle();
-    const std::int32_t count = std::int32_t(mSamples.size());
+    const std::int32_t count = detail::saturatingNarrow<std::int32_t>(mSamples.size());
     const std::int32_t xSpan = absoluteFrame.width - 1;
     const std::int32_t ySpan = absoluteFrame.height - 1;
     if (mGridColor.alpha != 0U)
@@ -353,22 +358,23 @@ void PlotView::drawTrace(Painter& painter, Rect frame,
     if (samples.empty() || color.alpha == 0U)
         return;
     // Both spans are bounded to kMaximumSamples by their setters.
-    const std::int32_t count = std::int32_t(samples.size());
-    const std::int32_t denominator = std::int32_t(mMaximum) - std::int32_t(mMinimum);
+    const std::int32_t count = detail::saturatingNarrow<std::int32_t>(samples.size());
+    const std::int32_t minimum = mMinimum;
+    const std::int32_t maximum = mMaximum;
+    const std::int32_t denominator = maximum - minimum;
     const std::int32_t xSpan = frame.width - 1;
     const std::int32_t ySpan = frame.height - 1;
     Point previous{};
     for (std::int32_t index = 0; index < count; ++index)
     {
-        const std::int32_t value =
-            std::clamp(std::int32_t(samples[std::size_t(index)]),
-                       std::int32_t(mMinimum), std::int32_t(mMaximum));
+        const std::int32_t sample = samples[detail::nonnegativeSize(index)];
+        const std::int32_t value = std::clamp(sample, minimum, maximum);
         const Point current{
             detail::saturatingAdd(frame.x,
                                   count == 1 ? 0 : detail::multiplyDivide(index, xSpan, count - 1)),
             detail::saturatingSubtract(
                 detail::saturatingSubtract(frame.bottom(), 1),
-                detail::multiplyDivide(value - std::int32_t(mMinimum), ySpan, denominator))};
+                detail::multiplyDivide(value - minimum, ySpan, denominator))};
         if (mMode != PlotMode::points && index == 0)
             painter.fillRect({current.x, current.y, 1, 1}, color);
         else if (mMode != PlotMode::points)
@@ -417,13 +423,13 @@ bool WaterfallView::pushRow(std::span<const std::uint8_t> intensities) noexcept
         return false;
     const std::size_t rowBytes = (detail::nonnegativeSize(mColumns) + 1U) / 2U;
     const std::size_t offset = detail::nonnegativeSize(mNextRow) * rowBytes;
-    std::fill_n(mPackedRows.begin() + std::ptrdiff_t(offset), std::ptrdiff_t(rowBytes), 0U);
+    std::ranges::fill(mPackedRows.subspan(offset, rowBytes), std::uint8_t{0U});
     for (std::size_t column = 0U; column < intensities.size(); ++column)
     {
         const std::uint8_t index = intensities[column] >> 4U;
         std::uint8_t& cell = mPackedRows[offset + column / 2U];
         if (column % 2U == 0U)
-            cell = (cell & 0x0fU) | std::uint8_t(index << 4U);
+            cell = (cell & 0x0fU) | detail::lowByte(std::uint32_t{index} << 4U);
         else
             cell = (cell & 0xf0U) | index;
     }
@@ -468,7 +474,8 @@ std::uint8_t WaterfallView::paletteIndex(std::int32_t physicalRow,
     const std::size_t offset = detail::nonnegativeSize(physicalRow) * rowBytes +
                                detail::nonnegativeSize(column) / 2U;
     const std::uint8_t cell = mPackedRows[offset];
-    return column % 2 == 0 ? std::uint8_t(cell >> 4U) : std::uint8_t(cell & 0x0fU);
+    return column % 2 == 0 ? detail::lowByte(std::uint32_t{cell} >> 4U)
+                           : detail::lowByte(std::uint32_t{cell} & 0x0fU);
 }
 
 void WaterfallView::drawSelf(Painter& painter, Rect absoluteFrame) noexcept

@@ -89,6 +89,15 @@ public:
     }
 };
 
+// Enumerator values are stable; new results are appended.
+enum class [[nodiscard]] FocusResult : std::uint8_t
+{
+    focused,
+    nothingFocusable,
+    notFocusable,
+    busy
+};
+
 class ViewController : private ControlEventSink
 {
 public:
@@ -117,6 +126,12 @@ public:
 
     void activate() noexcept;
     bool handleKey(Key key) noexcept;
+    // Public focus moves in tree (designer child) order, wrapping at both ends.
+    // They refuse (busy) while an event is being dispatched. focus() also
+    // refuses a view that is not an eligible focusable descendant of the root.
+    [[nodiscard]] FocusResult focusNext() noexcept;
+    [[nodiscard]] FocusResult focusPrevious() noexcept;
+    [[nodiscard]] FocusResult focus(View& view) noexcept;
     bool handleTextInput(char32_t codepoint) noexcept;
     bool handlePointer(PointerEvent event) noexcept;
     bool handlePointer(Point point) noexcept;
@@ -185,6 +200,7 @@ private:
     void clearInvalidFocus() noexcept;
     void setFocus(View* view) noexcept;
     bool moveFocus(int direction) noexcept;
+    FocusResult stepFocus(int direction) noexcept;
 
     View& mRoot;
     View* mFocused{nullptr};

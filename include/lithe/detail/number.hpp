@@ -7,9 +7,29 @@
 #include <cstdint>
 #include <limits>
 #include <string_view>
+#include <utility>
 
 namespace lithe::detail
 {
+
+// Converts an integer to Destination, clamped to its smallest or largest value when it does not
+// fit. Signed and unsigned types compare by value, never by wrapped bits. This is the one place
+// where an integer is narrowed after a range check; the cast is reached only for a value that fits.
+template <std::integral Destination, std::integral Source>
+constexpr Destination saturatingNarrow(Source value) noexcept
+{
+    if (std::cmp_less(value, std::numeric_limits<Destination>::min()))
+    {
+        return std::numeric_limits<Destination>::min();
+    }
+    if (std::cmp_greater(value, std::numeric_limits<Destination>::max()))
+    {
+        return std::numeric_limits<Destination>::max();
+    }
+    // LITHEVIEW_CAST_BOUNDARY: both comparisons above proved the value is inside Destination's
+    // range.
+    return static_cast<Destination>(value);
+}
 
 template <std::unsigned_integral Destination, std::unsigned_integral Source>
 bool assignIfRepresentable(Source value, Destination& result) noexcept
@@ -19,9 +39,7 @@ bool assignIfRepresentable(Source value, Destination& result) noexcept
     {
         return false;
     }
-    // LITHEVIEW_CAST_BOUNDARY: range-checked external value converted to its destination field
-    // type.
-    result = static_cast<Destination>(wideValue);
+    result = saturatingNarrow<Destination>(wideValue);
     return true;
 }
 

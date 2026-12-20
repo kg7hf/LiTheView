@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <limits>
 #include <string_view>
+#include <tuple>
 #include <vector>
 #include <windows.h>
 #include <windowsx.h>
@@ -248,7 +249,7 @@ private:
         if (effect == tiny::Effect::lightChanged)
             mLed = mMenu.light();
         // Playback and volume effects intentionally have no physical backend here.
-        (void)refresh();
+        std::ignore = refresh();
     }
     void cancel()
     {

@@ -78,7 +78,7 @@ struct HomeMenu final
         {
             ViewSpec& spec = result[1U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {120, 12, 240, 36};
             spec.text = "HOME";
@@ -87,7 +87,7 @@ struct HomeMenu final
         {
             ViewSpec& spec = result[2U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00303030U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {120, 52, 240, 18};
@@ -97,7 +97,7 @@ struct HomeMenu final
         {
             ViewSpec& spec = result[3U];
             spec.kind = ViewKind::button;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00805020U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {90, 80, 180, 48};
@@ -107,7 +107,7 @@ struct HomeMenu final
         {
             ViewSpec& spec = result[4U];
             spec.kind = ViewKind::button;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00805020U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {280, 80, 110, 48};
@@ -117,7 +117,7 @@ struct HomeMenu final
         {
             ViewSpec& spec = result[5U];
             spec.kind = ViewKind::button;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00805020U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {120, 140, 240, 48};
@@ -127,7 +127,7 @@ struct HomeMenu final
         {
             ViewSpec& spec = result[6U];
             spec.kind = ViewKind::button;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00805020U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {120, 200, 240, 48};

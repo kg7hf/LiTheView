@@ -6,7 +6,9 @@
 #include "lithe/layout.hpp"
 
 #include <array>
+#include <cstddef>
 #include <cstdio>
+#include <tuple>
 #include <type_traits>
 
 namespace
@@ -21,15 +23,15 @@ void check(bool condition, const char* message)
     }
 }
 
-class alignas(64) CountingButton : public lithe::ButtonView
+class CountingButtonState : public lithe::ButtonView
 {
 public:
     using ButtonView::ButtonView;
-    CountingButton(const CountingButton&) = delete;
-    CountingButton& operator=(const CountingButton&) = delete;
-    CountingButton(CountingButton&&) = delete;
-    CountingButton& operator=(CountingButton&&) = delete;
-    ~CountingButton() override
+    CountingButtonState(const CountingButtonState&) = delete;
+    CountingButtonState& operator=(const CountingButtonState&) = delete;
+    CountingButtonState(CountingButtonState&&) = delete;
+    CountingButtonState& operator=(CountingButtonState&&) = delete;
+    ~CountingButtonState() override
     {
         ++destructions;
     }
@@ -47,9 +49,21 @@ protected:
         if (disableThroughController != nullptr)
         {
             setEnabled(false);
-            (void)disableThroughController->focusedView();
+            std::ignore = disableThroughController->focusedView();
         }
     }
+};
+
+// The type placed in the layout: over-aligned to 64 bytes. The padding is explicit because MSVC
+// reports C4324 for an over-aligned class whose size is not already a multiple of its alignment,
+// and /W4 /WX makes that an error; the size is still not a multiple of the base's own size.
+class alignas(64) CountingButton : public CountingButtonState
+{
+public:
+    using CountingButtonState::CountingButtonState;
+
+private:
+    std::array<std::byte, 64U - (sizeof(CountingButtonState) % 64U)> mPadding{};
 };
 
 class Observer : public lithe::ControllerDelegate
@@ -72,20 +86,20 @@ public:
     lithe::View* lastSource{nullptr};
 };
 
-constexpr auto specs = []
+constexpr auto buttonSpecs = []
 {
     std::array<lithe::ViewSpec, 4U> result{};
     result[0].frame = {0, 0, 100, 100};
     result[1].kind = lithe::ViewKind::button;
     result[1].id = 1U;
-    result[1].parent = 0U;
+    result[1].parent = std::uint16_t{0U};
     result[1].frame = {0, 0, 40, 30};
     result[1].buttonBehavior = lithe::ButtonBehavior::toggle;
     result[2].kind = lithe::ViewKind::label;
-    result[2].parent = 0U;
+    result[2].parent = std::uint16_t{0U};
     result[2].text = "OFF";
     result[3].kind = lithe::ViewKind::button;
-    result[3].parent = 0U;
+    result[3].parent = std::uint16_t{0U};
     result[3].frame = {50, 0, 40, 30};
     return result;
 }();
@@ -120,7 +134,7 @@ int main()
 {
     Layout layout;
     check(layout.component<1U, lithe::ButtonView>() == nullptr, "unbuilt access is checked");
-    check(layout.build(specs).ok(), "actual derived controls build");
+    check(layout.build(buttonSpecs).ok(), "actual derived controls build");
     auto* first = layout.component<1U, lithe::ButtonView>();
     auto* second = layout.component<3U, lithe::ButtonView>();
     auto* label = layout.component<2U, lithe::LabelView>();
@@ -153,7 +167,7 @@ int main()
         check(controller.cancelPointerCapture(), "cancel capture");
         check(first->clicks == 1 && observer.typedCalls == 2, "cancel never clicks");
         check(controller.handlePointer({{5, 5}, lithe::PointerPhase::pressed, 0U}), "press again");
-        (void)controller.handlePointer({{99, 99}, lithe::PointerPhase::released, 0U});
+        std::ignore = controller.handlePointer({{99, 99}, lithe::PointerPhase::released, 0U});
         check(first->clicks == 1, "release outside never clicks");
         first->setEnabled(false);
         check(!controller.handlePointer(lithe::Point{5, 5}),
@@ -171,13 +185,13 @@ int main()
     layout.destroy();
     check(CountingButton::destructions == 2, "actual derived destructors run exactly once");
     check(layout.component<1U, lithe::ButtonView>() == nullptr, "destroyed access is checked");
-    auto invalid = specs;
+    auto invalid = buttonSpecs;
     invalid[3].kind = lithe::ViewKind::label;
     check(layout.build(invalid).error == lithe::LayoutError::invalidKind,
           "mismatched override fails closed");
     check(layout.root() == nullptr && CountingButton::destructions == 3,
           "partial failure releases only constructed objects");
-    check(layout.build(specs).ok(), "rebuild after failure");
+    check(layout.build(buttonSpecs).ok(), "rebuild after failure");
     layout.destroy();
     check(CountingButton::destructions == 5, "rebuild lifetime is balanced");
     {

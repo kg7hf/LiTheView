@@ -11,5 +11,6 @@ enum class MousePhase : std::uint8_t { pressed, moved, released, cancelled };
 [[nodiscard]] bool initializeFrontPanel() noexcept;
 [[nodiscard]] Area windowArea() noexcept;
 [[nodiscard]] bool paintWindow(HDC context) noexcept;
+void setHeartbeatLed(bool enabled) noexcept;
 void mouse(MousePhase phase, std::int32_t x, std::int32_t y) noexcept;
 } // namespace starter::host

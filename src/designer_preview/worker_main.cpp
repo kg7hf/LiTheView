@@ -70,6 +70,7 @@ struct RenderPayload
     std::uint32_t inputCount{0U};
     std::uint32_t mappingNameBytes{0U};
     std::uint32_t snapshotBytes{0U};
+    std::uint32_t faceBytes{0U};
     std::uint64_t pixelCapacity{0U};
 };
 
@@ -151,6 +152,7 @@ std::array<std::byte, protocol::kMaximumRecordBytes> gRequestStorage{};
 std::array<std::byte, kMaximumResponseBytes> gResponseStorage{};
 std::array<LitheViewPreviewInput, LITHEVIEW_PREVIEW_MAX_INPUTS> gInputs{};
 std::array<LitheViewPreviewRect, LITHEVIEW_PREVIEW_MAX_DAMAGE_REGIONS> gDamage{};
+std::array<char, LITHEVIEW_PREVIEW_MAX_FACE_BYTES> gFace{};
 std::array<char, LITHEVIEW_PREVIEW_MAX_DIAGNOSTIC_BYTES> gDiagnostic{};
 #if !defined(_WIN32)
 // Untouched pages of this bound cost no memory; a frame uses only the bytes it needs.
@@ -315,16 +317,18 @@ bool parseRenderPayload(std::span<const std::byte> payload, RenderPayload& rende
     render.mappingNameBytes = readU32(payload, protocol::render_offset::kMappingNameBytes);
     render.snapshotBytes = readU32(payload, protocol::render_offset::kSnapshotBytes);
     render.pixelCapacity = readU64(payload, protocol::render_offset::kPixelCapacity);
+    render.faceBytes = readU32(payload, protocol::render_offset::kFaceBytes);
     if (render.inputCount > LITHEVIEW_PREVIEW_MAX_INPUTS ||
         (render.mappingNameBytes == 0U && !kInlinePixels) ||
         render.mappingNameBytes > protocol::kMaximumMappingNameBytes ||
-        render.snapshotBytes == 0U || render.snapshotBytes > LITHEVIEW_PREVIEW_MAX_SNAPSHOT_BYTES)
+        render.snapshotBytes == 0U || render.snapshotBytes > LITHEVIEW_PREVIEW_MAX_SNAPSHOT_BYTES ||
+        render.faceBytes > LITHEVIEW_PREVIEW_MAX_FACE_BYTES)
     {
         return false;
     }
     const std::size_t variableBytes =
         static_cast<std::size_t>(render.mappingNameBytes) +
-        static_cast<std::size_t>(render.snapshotBytes) +
+        static_cast<std::size_t>(render.snapshotBytes) + std::size_t{render.faceBytes} +
         (static_cast<std::size_t>(render.inputCount) * protocol::kInputBytes);
     return variableBytes == payload.size() - protocol::kRenderFixedPayloadBytes;
 }
@@ -528,6 +532,53 @@ bool writeRenderResponse(Stream output,
            writeExact(output, std::as_bytes(inlineFrame));
 }
 
+// The frame a rejected or failed render never returns, as a view of the worker's own pixel
+// buffer. It is empty where the pixels go through shared memory instead (Windows).
+std::span<const std::uint8_t> inlineFrameOf(const LitheViewPreviewResult& result,
+                                            const std::uint8_t* pixels,
+                                            std::size_t pixelCapacity) noexcept
+{
+    if constexpr (kInlinePixels)
+    {
+        if (result.status == LITHEVIEW_PREVIEW_STATUS_OK && result.frame_bytes <= pixelCapacity)
+        {
+            return {pixels, result.frame_bytes};
+        }
+    }
+    return {};
+}
+
+// The variable sections of a render payload, in wire order: mapping name, snapshot, face, inputs.
+struct RenderSections
+{
+    std::span<const std::byte> encodedName;
+    std::span<const std::byte> snapshot;
+    const char* face{nullptr};
+    std::span<const std::byte> inputBytes;
+};
+
+// The face id is text on the wire; copying it as characters needs no pointer conversion. No face
+// is a null pointer, as the ABI asks.
+RenderSections splitRender(std::span<const std::byte> payload, const RenderPayload& render) noexcept
+{
+    std::size_t cursor = protocol::kRenderFixedPayloadBytes;
+    RenderSections sections{};
+    sections.encodedName = payload.subspan(cursor, render.mappingNameBytes);
+    cursor += render.mappingNameBytes;
+    sections.snapshot = payload.subspan(cursor, render.snapshotBytes);
+    cursor += render.snapshotBytes;
+    const std::span<const std::byte> face = payload.subspan(cursor, render.faceBytes);
+    std::ranges::transform(face,
+                           gFace.begin(),
+                           [](std::byte value)
+                           {
+                               return std::to_integer<char>(value);
+                           });
+    sections.face = face.empty() ? nullptr : gFace.data();
+    sections.inputBytes = payload.subspan(cursor + render.faceBytes);
+    return sections;
+}
+
 bool handleRender(Stream output,
                   const RecordHeader& header,
                   std::span<const std::byte> payload) noexcept
@@ -542,13 +593,8 @@ bool handleRender(Stream output,
                                   protocol::WorkerStatus::malformedRecord,
                                   "LVPW0001: malformed render payload");
     }
-    std::size_t cursor = protocol::kRenderFixedPayloadBytes;
-    const std::span<const std::byte> encodedName = payload.subspan(cursor, render.mappingNameBytes);
-    cursor += render.mappingNameBytes;
-    const std::span<const std::byte> snapshot = payload.subspan(cursor, render.snapshotBytes);
-    cursor += render.snapshotBytes;
-    const std::span<const std::byte> inputBytes = payload.subspan(cursor);
-    if (!decodeInputs(inputBytes, render.inputCount))
+    const RenderSections sections = splitRender(payload, render);
+    if (!decodeInputs(sections.inputBytes, render.inputCount))
     {
         return writeWorkerFailure(output,
                                   header.messageType,
@@ -562,7 +608,7 @@ bool handleRender(Stream output,
 #if defined(_WIN32)
     std::array<wchar_t, protocol::kMaximumMappingNameBytes + 1U> wideName{};
     std::wstring_view mappingName{};
-    if (!utf8MappingName(encodedName, wideName, mappingName))
+    if (!utf8MappingName(sections.encodedName, wideName, mappingName))
     {
         return writeWorkerFailure(output,
                                   header.messageType,
@@ -583,7 +629,7 @@ bool handleRender(Stream output,
     pixels = mapping.data();
     pixelCapacity = mapping.capacity();
 #else
-    if (!encodedName.empty())
+    if (!sections.encodedName.empty())
     {
         return writeWorkerFailure(
             output,
@@ -613,8 +659,8 @@ bool handleRender(Stream output,
                                     render.schemaVersion,
                                     header.flags,
                                     render.surface,
-                                    std::bit_cast<const std::uint8_t*>(snapshot.data()),
-                                    snapshot.size(),
+                                    std::bit_cast<const std::uint8_t*>(sections.snapshot.data()),
+                                    sections.snapshot.size(),
                                     gInputs.data(),
                                     render.inputCount,
                                     pixels,
@@ -622,7 +668,9 @@ bool handleRender(Stream output,
                                     gDamage.data(),
                                     gDamage.size(),
                                     gDiagnostic.data(),
-                                    gDiagnostic.size()};
+                                    gDiagnostic.size(),
+                                    sections.face,
+                                    render.faceBytes};
     LitheViewPreviewResult result{};
     result.struct_size = sizeof(result);
     const auto started = std::chrono::steady_clock::now();
@@ -633,12 +681,7 @@ bool handleRender(Stream output,
     const std::uint64_t boundedMicroseconds =
         microseconds < 0 ? 0U : static_cast<std::uint64_t>(microseconds);
     // A rejected or failed render returns no frame. The ABI never reports more than the capacity.
-    std::span<const std::uint8_t> inlineFrame{};
-    if (kInlinePixels && result.status == LITHEVIEW_PREVIEW_STATUS_OK &&
-        result.frame_bytes <= pixelCapacity)
-    {
-        inlineFrame = {pixels, result.frame_bytes};
-    }
+    const std::span<const std::uint8_t> inlineFrame = inlineFrameOf(result, pixels, pixelCapacity);
     return writeRenderResponse(output, header.requestId, result, boundedMicroseconds, inlineFrame);
 }
 

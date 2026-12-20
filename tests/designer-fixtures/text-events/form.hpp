@@ -78,7 +78,7 @@ struct TextSetpoint final
         {
             ViewSpec& spec = result[1U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {20, 16, 440, 28};
             spec.text = "TEXT SETPOINT";
@@ -87,7 +87,7 @@ struct TextSetpoint final
         {
             ViewSpec& spec = result[2U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {20, 54, 440, 20};
             spec.text = "SETPOINT: INTEGER 0 TO 100";
@@ -95,7 +95,7 @@ struct TextSetpoint final
         {
             ViewSpec& spec = result[3U];
             spec.kind = ViewKind::textField;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.accent = Color::fromLegacyValue(0x00efca6bU);
             spec.style.background = Color::fromLegacyValue(0x00473526U);
             spec.resource = "setpoint";
@@ -108,7 +108,7 @@ struct TextSetpoint final
         {
             ViewSpec& spec = result[4U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {20, 140, 100, 24};
             spec.text = "APPLIED:";
@@ -116,7 +116,7 @@ struct TextSetpoint final
         {
             ViewSpec& spec = result[5U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.foreground = Color::fromLegacyValue(0x00efca6bU);
             spec.frame = {120, 140, 100, 24};
             spec.text = "25";
@@ -125,7 +125,7 @@ struct TextSetpoint final
         {
             ViewSpec& spec = result[6U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {20, 182, 440, 20};
             spec.text = "READY";
@@ -133,7 +133,7 @@ struct TextSetpoint final
         {
             ViewSpec& spec = result[7U];
             spec.kind = ViewKind::label;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.foreground = Color::fromLegacyValue(0x00c6b59dU);
             spec.frame = {20, 220, 440, 20};
             spec.text = "BACKSPACE TO EDIT / ENTER APPLY / ESC CANCEL";

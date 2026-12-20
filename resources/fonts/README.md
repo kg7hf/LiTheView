@@ -9,6 +9,7 @@ These are immutable resource payloads, separate from the portable library in `sr
 | `LitheView::GeneratedFonts` | `LITHEVIEW_BUILD_GENERATED_FONTS` | Checked DejaVu Sans regular and bold coverage and metrics |
 | `LitheView::GeneratedSans20` | `LITHEVIEW_BUILD_GENERATED_SANS20` | Optional 20 px DejaVu Sans regular and bold faces |
 | `LitheView::GeneratedSans28` | `LITHEVIEW_BUILD_GENERATED_SANS28` | Optional 28 px DejaVu Sans regular and bold faces |
+| `LitheView::GeneratedTerminal` | `LITHEVIEW_BUILD_GENERATED_TERMINAL` | Optional DejaVu Sans regular and bold at 11, 14, 17 and 20 px and DejaVu Sans Mono regular at 14 px, each with a 108-code-point repertoire: ASCII plus the characters the terminal draws (section sign, degree, middle dot, superscript one, e acute, en and em dash, ellipsis, right arrow, black circle, gear, warning sign, U+FFFD) |
 
 Both resource targets depend on `LitheView::Core`. Core has no dependency on either resource.
 CompactFont is available by default. GeneratedFonts is enabled by default only when selected by a
@@ -38,6 +39,13 @@ outlive the controls that borrow them. There is no global font registry, allocat
 format conversion introduced by choosing a resource target.
 
 See [font conversion and representation](../../docs/FONTS.md) and [attribution](../../NOTICE.md).
+The `GeneratedTerminal` faces come from `tools/convert-font.ps1` with the same DejaVu source files as the others
+(the converter reproduces `generated_sans_20_regular` byte for byte) and keep the DejaVu terms. They are a separate
+resource: linking Core or any other font target never brings them in, and the existing 99-glyph faces and their
+checksums are unchanged. A manifest's `repertoire` field is the converter's `-Codepoints` argument. The Cortex-M33
+size gate counts Core, the compact font and the fixtures only, so these faces cost an application flash only when it
+links the target.
+
 The JSON files retain converter metrics and source-font hashes; the original TTF files are not bundled.
 The compact glyphs were created by the project owner in 2012. The generated Sans tables instead
 retain the [DejaVu terms](../../licenses/DejaVu-LICENSE.txt), copied with every installed package.

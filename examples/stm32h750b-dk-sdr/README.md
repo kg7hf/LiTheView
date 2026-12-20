@@ -36,6 +36,11 @@ the single UI task; neither an ISR nor a host window callback writes the view
 tree directly. The six controls tune by ±1 kHz, cycle USB/LSB/AM, hold/resume
 the display, change the synthetic span and switch waterfall palettes. The
 board's B1 button activates the focused control; touch works on the H750.
+The Windows board view also shows the two right-side user LEDs: red LD6 stays
+on as initialized by the firmware, and green LD7 blinks with the shared
+application task's heartbeat. The heartbeat uses elapsed RTOS time for a
+half-second on and half-second off on both platforms; rendering speed does not
+set its cadence.
 
 The spectrum uses `PlotView` with a live sample snapshot and a second,
 application-owned peak snapshot. The amber peak line decays by one sample unit
@@ -78,8 +83,8 @@ preview uses sample data so you can judge placement; changing the form does
 not alter the synthetic generator in `Screen::tick()`.
 
 The form groups its header, spectrum and buttons in transparent Panels. LiTheView
-allows at most 16 direct children under one parent; the original flat SDR form
-filled all 16 root slots. Add controls to the appropriate panel or add another
+allows at most 128 direct children under one parent; the original flat SDR form
+filled all 16 root slots of the earlier limit of 16. Add controls to the appropriate panel or add another
 panel when a section grows. Plot and Waterfall are already present as
 `spectrumPlot` and `spectrumWaterfall`; palette clicks add *new* instances.
 

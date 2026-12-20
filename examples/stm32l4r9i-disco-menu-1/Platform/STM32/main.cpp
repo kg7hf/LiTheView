@@ -11,6 +11,7 @@
 #include "task.h"
 
 #include <array>
+#include <tuple>
 extern "C"
 {
     volatile std::uint32_t menu_bsp_errors{};
@@ -19,7 +20,10 @@ extern "C"
     // SysTick once started; tickless idle is disabled and both rates are 1000 Hz.
     void SysTick_Handler(void)
     {
-        (void)SysTick->CTRL;
+        // Reading CTRL clears its COUNTFLAG. A volatile read has to happen in a variable of its own:
+        // std::ignore would bind a reference to the register and never read it.
+        const std::uint32_t control = SysTick->CTRL;
+        std::ignore = control;
         HAL_IncTick();
         if (xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED)
         {

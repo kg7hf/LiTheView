@@ -5,10 +5,12 @@ namespace LitheView.Designer.Core.Preview;
 
 public static class PreviewLimits
 {
-    public const uint AbiVersion = 1;
+    // Version 2 adds the default face to the render request and raises the view limit.
+    public const uint AbiVersion = 2;
     public const uint SchemaVersion = 1;
-    public const int MaximumViews = 64;
+    public const int MaximumViews = 256;
     public const int MaximumInputs = 64;
+    public const int MaximumFaceBytes = 64;
     public const int MaximumDamageRegions = 8;
     public const int MaximumDiagnosticBytes = 512;
     public const int MaximumSnapshotBytes = 1_048_576;
@@ -164,7 +166,9 @@ public sealed record PreviewRenderRequest(
     IReadOnlyList<PreviewInput>? Inputs = null,
     uint AbiVersion = PreviewLimits.AbiVersion,
     uint SchemaVersion = PreviewLimits.SchemaVersion,
-    PreviewRenderMode RenderMode = PreviewRenderMode.FullFrame);
+    PreviewRenderMode RenderMode = PreviewRenderMode.FullFrame,
+    // Id of a built-in face (BuiltInFaces) for every view without a face of its own; null draws the 5x7 face.
+    string? DefaultFace = null);
 
 public sealed record PreviewFrame(
     ulong RequestId,

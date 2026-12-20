@@ -208,17 +208,20 @@ XML and static layouts converge on the same structure:
 constexpr auto views = [] {
     std::array<lithe::ViewSpec, 2> result{};
     result[0].kind = lithe::ViewKind::panel;
-    result[0].parent = -1;
+    // The root leaves `parent` unset; a child names its parent's index.
     result[0].id = 1;
     result[0].frame = {0, 0, 320, 240};
     result[1].kind = lithe::ViewKind::button;
-    result[1].parent = 0;
+    result[1].parent = std::uint16_t{0U};
     result[1].id = 101;
     result[1].frame = {8, 8, 304, 36};
     result[1].text = "OPEN";
     return result;
 }();
 ```
+
+`parent` is a `std::optional<std::uint16_t>`, so the index is written as a 16-bit value
+(`std::uint16_t{0U}`); a constant that does not fit is then a compile error.
 
 Use this form when a build tool has already compiled XML or when a tiny target should omit the parser
 object code. The framework does not impose the code-generation tool.

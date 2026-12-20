@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <span>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 namespace
@@ -116,7 +117,7 @@ int main(int argc, char** argv)
                "Back/reopen retains selection and loaded identity"))
         return 1;
     for (int n = 0; n < 10; ++n)
-        (void)application.key(lithe::Key::down);
+        std::ignore = application.key(lithe::Key::down);
     if (!check(application.selectedEntry() == Id::factory && application.render(),
                "application scrolls past first viewport") || !snapshot("scrolled"))
         return 1;
@@ -134,7 +135,7 @@ int main(int argc, char** argv)
                "center activates the highlighted row"))
         return 1;
     for (int n = 0; n < 10; ++n)
-        (void)form.controller()->handleKey(lithe::Key::down);
+        std::ignore = form.controller()->handleKey(lithe::Key::down);
     if (!check(form.selectedEntry() == Id::factory && form.loadedEntry() == Id::sessionB &&
                    form.getEntryList()->firstVisibleIndex() == 5U,
                "eight-entry catalog scrolls to the final page without loading"))

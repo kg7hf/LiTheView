@@ -54,6 +54,15 @@ public sealed record DesignerProjectManifest
 
     public string? DisplayKind { get; init; }
 
+    // Optional C++ identity of this UI project, which keeps two projects in one application apart:
+    // generated code goes in lithe::generated::<name> and the build targets carry the name too.
+    // Absent keeps the historical names and the historical bytes of every generated file.
+    public string? CppNamespace { get; init; }
+
+    // Optional id of the built-in face (see Preview.BuiltInFaces) that every view without a face of its
+    // own is drawn with, in the canvas and in the generated component. Absent means the 5x7 face.
+    public string? DefaultFace { get; init; }
+
     public LockedProfileReference? SegmentGlass { get; init; }
 
     public required string Id { get; init; }

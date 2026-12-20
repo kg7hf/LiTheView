@@ -61,7 +61,7 @@ struct ViewSpec
     std::uint8_t rowHeight{detail::kDefaultWheelRowHeightPixels};
 };
 
-enum class LayoutError : std::uint8_t
+enum class [[nodiscard]] LayoutError : std::uint8_t
 {
     none,
     empty,
@@ -1118,8 +1118,15 @@ private:
                            ? storageAddress<ViewType>(mStorage[Overrides::builtinIndex(index)])
                            : nullptr;
             }
+            else
+            {
+                return nullptr;
+            }
         }
-        return nullptr;
+        else
+        {
+            return nullptr;
+        }
     }
 
     template <typename ViewType> const ViewType* storedAs(std::size_t index) const noexcept
@@ -1136,8 +1143,15 @@ private:
                            ? storageAddress<ViewType>(mStorage[Overrides::builtinIndex(index)])
                            : nullptr;
             }
+            else
+            {
+                return nullptr;
+            }
         }
-        return nullptr;
+        else
+        {
+            return nullptr;
+        }
     }
 
     // Containers whose state depends on their attached children finish here.

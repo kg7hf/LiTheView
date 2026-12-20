@@ -20,6 +20,4 @@ Thumbs.db
 
 # Private retained source and history snapshots
 /.local-retained/
-
-# Retained Tiny Gecko local build output
-/examples/efm32tg-stk3300-menu/build/
+docs/AI/journal/

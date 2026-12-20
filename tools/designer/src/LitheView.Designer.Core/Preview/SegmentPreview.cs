@@ -16,7 +16,7 @@ public sealed partial class PreviewWorkerClient
         ThrowIfDisposed();
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(timeout, TimeSpan.Zero);
         byte[] payload = SegmentPayload(glass, form);
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await AcquireGateAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             await EnsureStartedLockedAsync(cancellationToken).ConfigureAwait(false);

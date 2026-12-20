@@ -14,7 +14,7 @@
 namespace lithe
 {
 
-enum class StorageError : std::uint8_t
+enum class [[nodiscard]] StorageError : std::uint8_t
 {
     unsupportedFormat,
     invalidExtent,

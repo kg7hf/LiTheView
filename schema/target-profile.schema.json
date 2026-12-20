@@ -130,7 +130,7 @@
       ],
       "properties": {
         "maxChildrenPerView": {
-          "const": 16
+          "const": 128
         },
         "maxDamageRegions": {
           "const": 8

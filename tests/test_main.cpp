@@ -875,12 +875,12 @@ void testWidgetSetLayouts()
     std::array<ViewSpec, 3> specs{};
     specs[0].frame = {0, 0, 100, 40};
     specs[1].kind = ViewKind::label;
-    specs[1].parent = 0U;
+    specs[1].parent = std::uint16_t{0U};
     specs[1].id = 5U;
     specs[1].frame = {4, 4, 60, 12};
     specs[1].text = "READY";
     specs[2].kind = ViewKind::button;
-    specs[2].parent = 0U;
+    specs[2].parent = std::uint16_t{0U};
     specs[2].id = 6U;
     specs[2].frame = {4, 20, 60, 16};
 

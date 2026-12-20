@@ -11,12 +11,30 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <span>
 #include <string_view>
+#include <tuple>
 
 namespace sdr
 {
+
+// Unsigned arithmetic keeps every trace value in the type it is stored in. A mask states the range
+// of a value that is narrowed on assignment, so no cast is needed.
+constexpr std::uint32_t kByteMask{0xffU};
+constexpr std::uint32_t kHalfwordMask{0xffffU};
+
+[[nodiscard]] constexpr std::uint32_t distance(std::uint32_t first, std::uint32_t second) noexcept
+{
+    return first > second ? first - second : second - first;
+}
+
+// A peak that falls away linearly with distance, and stops at zero.
+[[nodiscard]] constexpr std::uint32_t falloff(std::uint32_t peak, std::uint32_t slope,
+                                              std::uint32_t distanceFromCenter) noexcept
+{
+    const std::uint32_t drop = slope * distanceFromCenter;
+    return drop >= peak ? 0U : peak - drop;
+}
 
 // A display exercise, not a receiver: all samples are deterministic synthetic
 // data. DSP, tuning hardware and transport stay outside this UI object.
@@ -25,8 +43,10 @@ class Screen final : public lithe::generated::SDRSpectrum::Instance<>
 public:
     static constexpr std::int32_t kWidth{480};
     static constexpr std::int32_t kHeight{272};
-    static constexpr std::int32_t kBins{228};
+    static constexpr std::uint32_t kBinCount{228U};
+    static constexpr std::int32_t kBins{kBinCount};
     static constexpr std::int32_t kHistoryRows{64};
+    static constexpr std::array<char, 10U> kDigits{'0', '1', '2', '3', '4', '5', '6', '7', '8', '9'};
 
     explicit Screen(lithe::Display& display) noexcept : mApplication{display} {}
 
@@ -62,28 +82,28 @@ public:
             return true;
         mPhase = (mPhase + 1U) % 256U;
         auto& nextTrace = mTraceBuffers[1U - mPublishedTrace];
-        std::int32_t level{0};
-        const std::int32_t moving = 70 + std::int32_t(mPhase % 33U);
-        const std::int32_t center = mWide ? 164 : 145;
-        for (std::int32_t index = 0; index < kBins; ++index)
+        std::uint32_t level{0U};
+        const std::uint32_t moving = 70U + mPhase % 33U;
+        const std::uint32_t center = mWide ? 164U : 145U;
+        for (std::uint32_t bin = 0U; bin < kBinCount; ++bin)
         {
-            const std::int32_t first = std::max<std::int32_t>(0, 118 - 9 * std::abs(index - moving));
-            const std::int32_t second = std::max<std::int32_t>(0, 166 - 13 * std::abs(index - center));
-            const std::int32_t noise = (index * 37 + std::int32_t(mPhase) * 11) % 23;
-            const std::int32_t amplitude = std::min<std::int32_t>(255, 30 + noise + first + second);
-            nextTrace[std::size_t(index)] = std::uint16_t(amplitude);
-            const auto previousPeak = mPeakTrace[std::size_t(index)];
-            mPeakTrace[std::size_t(index)] =
-                std::max<std::uint16_t>(nextTrace[std::size_t(index)],
-                                        previousPeak == 0U ? 0U : std::uint16_t(previousPeak - 1U));
-            mLine[std::size_t(index)] = std::uint8_t(amplitude);
+            const std::uint32_t first = falloff(118U, 9U, distance(bin, moving));
+            const std::uint32_t second = falloff(166U, 13U, distance(bin, center));
+            const std::uint32_t noise = (bin * 37U + mPhase * 11U) % 23U;
+            const std::uint32_t amplitude = std::min<std::uint32_t>(255U, 30U + noise + first + second);
+            const std::uint32_t previousPeak = mPeakTrace[bin];
+            const std::uint32_t decayedPeak = previousPeak == 0U ? 0U : previousPeak - 1U;
+            nextTrace[bin] = amplitude & kHalfwordMask;
+            mPeakTrace[bin] = std::max(amplitude, decayedPeak) & kHalfwordMask;
+            mLine[bin] = amplitude & kByteMask;
             level = std::max(level, amplitude);
         }
         // Illustrative application calibration for synthetic input, not RF dBm.
-        getSignalMeter()->setReading(-120 + level * 120 / 255);
+        const std::int32_t scaledLevel = (level * 120U / 255U) & kByteMask;
+        getSignalMeter()->setReading(scaledLevel - 120);
         const std::size_t nextMarkers = 1U - mPublishedMarkers;
         auto& markers = mMarkerBuffers[nextMarkers];
-        markers[0U].position = std::uint16_t(moving * 65535 / (kBins - 1));
+        markers[0U].position = (moving * 65535U / (kBinCount - 1U)) & kHalfwordMask;
         if (!getSpectrumWaterfall()->pushRow(mLine) ||
             !getSpectrumPlot()->setSamples(nextTrace) ||
             !getSpectrumOverlay()->setMarkers(markers))
@@ -93,15 +113,19 @@ public:
         return true;
     }
 
-    [[nodiscard]] bool key(lithe::Key key) noexcept { (void)mApplication.handleKey(key); return true; }
+    [[nodiscard]] bool key(lithe::Key key) noexcept
+    {
+        std::ignore = mApplication.handleKey(key);
+        return true;
+    }
     [[nodiscard]] bool pointer(lithe::PointerEvent event) noexcept
     {
-        (void)mApplication.handlePointer(event);
+        std::ignore = mApplication.handlePointer(event);
         return true;
     }
     void cancelPointer() noexcept
     {
-        (void)controller()->cancelPointerCapture();
+        std::ignore = controller()->cancelPointerCapture();
     }
     [[nodiscard]] bool render() noexcept { return mApplication.render(); }
     std::uint32_t frequencyHz() const noexcept { return mFrequencyHz; }
@@ -144,7 +168,7 @@ private:
         constexpr std::array<std::size_t, 8U> positions{9U, 8U, 7U, 5U, 4U, 3U, 1U, 0U};
         for (const std::size_t position : positions)
         {
-            mFrequencyText[position] = char('0' + digits % 10U);
+            mFrequencyText[position] = kDigits[digits % 10U];
             digits /= 10U;
         }
         mFrequencyText[2U] = '.';
@@ -161,12 +185,12 @@ private:
             const std::uint32_t megahertz = values[index] / 1'000'000U;
             const std::uint32_t kilohertz = (values[index] / 1'000U) % 1'000U;
             auto& label = mAxisLabels[index];
-            label[0U] = char('0' + megahertz / 10U);
-            label[1U] = char('0' + megahertz % 10U);
+            label[0U] = kDigits[megahertz / 10U];
+            label[1U] = kDigits[megahertz % 10U];
             label[2U] = '.';
-            label[3U] = char('0' + kilohertz / 100U);
-            label[4U] = char('0' + (kilohertz / 10U) % 10U);
-            label[5U] = char('0' + kilohertz % 10U);
+            label[3U] = kDigits[kilohertz / 100U];
+            label[4U] = kDigits[(kilohertz / 10U) % 10U];
+            label[5U] = kDigits[kilohertz % 10U];
         }
         getFrequencyAxis()->invalidate();
     }
@@ -209,7 +233,7 @@ private:
     void onPaletteButtonClicked() noexcept override
     {
         mWarm = !mWarm;
-        (void)getSpectrumWaterfall()->setPalette(mWarm ? mWarmPalette : mPalette);
+        std::ignore = getSpectrumWaterfall()->setPalette(mWarm ? mWarmPalette : mPalette);
     }
 
     static constexpr std::array<std::string_view, 3U> kModes{"USB", "LSB", "AM"};

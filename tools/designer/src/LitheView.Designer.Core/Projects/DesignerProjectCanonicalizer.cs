@@ -19,6 +19,8 @@ public static class DesignerProjectCanonicalizer
             writer.WriteString("$schema", manifest.Schema);
             writer.WriteNumber("schemaVersion", manifest.SchemaVersion);
             if (manifest.DisplayKind is not null) writer.WriteString("displayKind", manifest.DisplayKind);
+            if (manifest.CppNamespace is not null) writer.WriteString("cppNamespace", manifest.CppNamespace);
+            if (manifest.DefaultFace is not null) writer.WriteString("defaultFace", manifest.DefaultFace);
             writer.WriteString("id", manifest.Id);
             writer.WriteString("displayName", manifest.DisplayName);
 

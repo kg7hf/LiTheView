@@ -24,9 +24,9 @@ internal static class Program
     private const string RoundProfileSha256 =
         "64fb13970d93d65df209ecee57e1795a88cffc7514d7716d95564c5a699963a8";
     private const string SyntheticTargetSha256 =
-        "41ebb2fff109c3eb87d6f3f3916bbded5d8e44958dad80f28060130e285f5fdf";
+        "bcddb598fa3b49524e1808f02e491612456e78f80286657472a92d6d642aedc5";
     private const string U545TargetSha256 =
-        "8b81386d6babfedaa8e957fcc99cd6f03975cf47506578b7fa363c875291ccb2";
+        "c0fe862832cbe61887588c742a9a3cc17676e6283e5abf4d0f7eae71fd070f42";
     private const string ResolvedProjectSha256 =
         "c0f365abc1497c37d555b4f98aaa7a1854955e6ef9809d12250a95f026e6b84d";
     private const string WidgetCatalogSha256 =
@@ -76,6 +76,11 @@ internal static class Program
         [
             new("segmented glass and form compilation are bounded and preserve ownership", () => SegmentDesignerTests.Run(repositoryRoot)),
             new("multi-form output and screen creation preserve ownership", () => MultiFormTests.Run(repositoryRoot)),
+            new("window, keyboard and mouse-wheel catalogue entries load", () => WindowTargetTests.CatalogueEntries(repositoryRoot)),
+            new("project manifests name their namespace and default face", () => WindowTargetTests.ManifestIdentity(repositoryRoot)),
+            new("a namespaced project generates one target and a checked input contract", () => WindowTargetTests.NamespacedProjectGeneratesOneTarget(repositoryRoot)),
+            new("native preview draws the default face and screens past 64 views", () =>
+                WindowTargetTests.PreviewDrawsTheFaceAndPastSixtyFourViewsAsync(repositoryRoot, PreviewWorkerPath(repositoryRoot)).GetAwaiter().GetResult()),
             new("component generation owns no application and migrates safely", () => ComponentExportTests.Run(repositoryRoot)),
             new("display definitions remain independent of targets", () => DisplayDefinitionTests.Run(repositoryRoot)),
             new("designer products persist independent display and input contracts", () => DesignerProductTests.Run(repositoryRoot)),
@@ -395,6 +400,10 @@ internal static class Program
                 NativePreviewWorkerRejectsUnknownMessagesAsync(repositoryRoot).GetAwaiter().GetResult()),
             new("native preview worker renders and restarts", () => NativePreviewWorkerRendersAndRestartsAsync(
                 repositoryRoot).GetAwaiter().GetResult()),
+            new("cancelling before the gate fails like a cancelled render", () =>
+                NativePreviewTests.CancelledBeforeTheGateFailsLikeACancelledRenderAsync(PreviewWorkerPath(repositoryRoot)).GetAwaiter().GetResult()),
+            new("cancelling in the queue leaves the request in flight alone", () =>
+                NativePreviewTests.CancelledWhileQueuedLeavesTheRequestInFlightAloneAsync(PreviewWorkerPath(repositoryRoot)).GetAwaiter().GetResult()),
             new("native preview worker renders packed storage", () => NativePreviewTests.WorkerRendersPackedStorageAsync(
                 PreviewWorkerPath(repositoryRoot)).GetAwaiter().GetResult()),
             new("native preview worker rejects malformed packed requests", () =>
@@ -448,7 +457,9 @@ internal static class Program
                 "df421d1ebe0efca1f053d3a5bb3321f753c4c4cea7bc8f5681643bf88e93b522",
             ["litheview.surface.stm32h750b-dk-rk043fn48h-rgb565"] = H750ProfileSha256,
             ["litheview.surface.stm32h750b-dk-rk043fn48h-xrgb8888"] =
-                "97dad1722b7e782c38e8da83534dd63de2ed45200e392b35589852224a03710f"
+                "97dad1722b7e782c38e8da83534dd63de2ed45200e392b35589852224a03710f",
+            ["litheview.surface.window-640x480-xrgb8888"] =
+                "b153ddbaea9908bcf44d12224fd14a4515e61c2fbc652fab1088676b6c52192d"
         };
         string[] paths = Directory.GetFiles(surfaceDirectory, "*.json", SearchOption.TopDirectoryOnly);
         Assert(paths.Length == expected.Count, "Unexpected checked surface-profile count.");
@@ -631,7 +642,7 @@ internal static class Program
         Assert(synthetic.Profile!.Runtime.RenderingMode == RenderingMode.FullFrame, "Synthetic target mode differs.");
         Assert(u545.Profile!.Runtime.Tile == new TileGeometry { Width = 480, Height = 4 }, "U545 tile differs.");
         Assert(
-            u545.Profile.Budgets.ArchiveText?.MaximumBytes == 85_200,
+            u545.Profile.Budgets.ArchiveText?.MaximumBytes == 93_700,
             "U545 archive budget differs.");
         Assert(
             u545.Profile.Budgets.TileWorkspace?.MaximumBytes == 3_840,
@@ -644,9 +655,9 @@ internal static class Program
         {
             ["litheview.target.synthetic-m7-rgb565-full-frame"] = SyntheticTargetSha256,
             ["litheview.target.synthetic-m7-xrgb8888-full-frame"] =
-                "b6ff021bd63391a1492ca224db606110d74a80e1b5d5330e6d1c97d0bfa26c79",
+                "0ab8f65cdb85c830e32e2177b2573a0b6a7658ad9ff2657b43b6d1d9d5ada769",
             ["litheview.target.stm32u545-round-rgb565-tiled"] =
-                "1d640c0c0ecfecdf802913709a689dd563323db23fc8eb748955bc71654f699b",
+                "dc9e4c6b4e08881fd968ab801e5ba802cbdf2339d67f721e457835dc85831f36",
             ["litheview.target.stm32u545-standard-rgb565-tiled"] = U545TargetSha256
         };
         string[] paths = Directory.GetFiles(targetDirectory, "*.json", SearchOption.TopDirectoryOnly);

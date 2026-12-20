@@ -123,7 +123,7 @@ struct TabSettings final
             ViewSpec& spec = result[1U];
             spec.kind = ViewKind::tabView;
             spec.style.states = &kStateStyles[1U];
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00402818U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {8, 8, 464, 212};
@@ -134,14 +134,14 @@ struct TabSettings final
         {
             ViewSpec& spec = result[2U];
             spec.kind = ViewKind::panel;
-            spec.parent = 1U;
+            spec.parent = std::uint16_t{1U};
             spec.style.background = Color::fromLegacyValue(0x00402818U);
             spec.frame = {0, 32, 464, 180};
         }
         {
             ViewSpec& spec = result[3U];
             spec.kind = ViewKind::label;
-            spec.parent = 2U;
+            spec.parent = std::uint16_t{2U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {16, 16, 200, 24};
             spec.text = "BRIGHTNESS";
@@ -150,7 +150,7 @@ struct TabSettings final
             ViewSpec& spec = result[4U];
             spec.kind = ViewKind::picker;
             spec.style.states = &kStateStyles[4U];
-            spec.parent = 2U;
+            spec.parent = std::uint16_t{2U};
             spec.style.background = Color::fromLegacyValue(0x00553a28U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {16, 48, 200, 40};
@@ -162,7 +162,7 @@ struct TabSettings final
             ViewSpec& spec = result[5U];
             spec.kind = ViewKind::checkbox;
             spec.style.states = &kStateStyles[5U];
-            spec.parent = 2U;
+            spec.parent = std::uint16_t{2U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {232, 48, 200, 40};
             spec.id = 22U;
@@ -171,14 +171,14 @@ struct TabSettings final
         {
             ViewSpec& spec = result[6U];
             spec.kind = ViewKind::panel;
-            spec.parent = 1U;
+            spec.parent = std::uint16_t{1U};
             spec.style.background = Color::fromLegacyValue(0x00402818U);
             spec.frame = {0, 32, 464, 180};
         }
         {
             ViewSpec& spec = result[7U];
             spec.kind = ViewKind::label;
-            spec.parent = 6U;
+            spec.parent = std::uint16_t{6U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {16, 16, 300, 24};
             spec.text = "ADDRESS 192.168.0.10";
@@ -187,7 +187,7 @@ struct TabSettings final
             ViewSpec& spec = result[8U];
             spec.kind = ViewKind::button;
             spec.style.states = &kStateStyles[8U];
-            spec.parent = 6U;
+            spec.parent = std::uint16_t{6U};
             spec.style.background = Color::fromLegacyValue(0x00553a28U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {16, 56, 160, 40};
@@ -197,14 +197,14 @@ struct TabSettings final
         {
             ViewSpec& spec = result[9U];
             spec.kind = ViewKind::panel;
-            spec.parent = 1U;
+            spec.parent = std::uint16_t{1U};
             spec.style.background = Color::fromLegacyValue(0x00402818U);
             spec.frame = {0, 32, 464, 180};
         }
         {
             ViewSpec& spec = result[10U];
             spec.kind = ViewKind::label;
-            spec.parent = 9U;
+            spec.parent = std::uint16_t{9U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {16, 16, 300, 24};
             spec.text = "LITHEVIEW TABS";
@@ -213,7 +213,7 @@ struct TabSettings final
             ViewSpec& spec = result[11U];
             spec.kind = ViewKind::tabBar;
             spec.style.states = &kStateStyles[11U];
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.style.background = Color::fromLegacyValue(0x00402818U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {8, 228, 464, 36};

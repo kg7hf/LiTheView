@@ -15,9 +15,9 @@ function(litheview_add_win32_product target product scene_header scene library t
         "${generated_dir}/litheview/win32_host_config.hpp" @ONLY)
     add_executable(${target} WIN32 "${entry}" main.cpp)
     # Windows SDK header configuration contract only.
-    target_compile_definitions(${target} PRIVATE WIN32_LEAN_AND_MEAN)
+    target_compile_definitions(${target} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
     target_include_directories(${target} PRIVATE "${generated_dir}")
-    target_link_libraries(${target} PRIVATE ${library} user32 gdi32)
+    target_link_libraries(${target} PRIVATE ${library} LitheView::PlatformWin32)
     litheview_configure_first_party_target(${target})
 endfunction()
 

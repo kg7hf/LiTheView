@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <span>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 static_assert(std::is_same_v<decltype(std::declval<menu::HomeMenuForm&>().getPlayButton()),
@@ -162,14 +163,14 @@ int main(int argc, char** argv)
         return 1;
     }
     form.getPlayButton()->setEnabled(false);
-    (void)form.controller()->handleKey(lithe::Key::select);
+    std::ignore = form.controller()->handleKey(lithe::Key::select);
     if (!check(form.playbackState() == State::stopped, "disabled custom control does not activate"))
     {
         return 1;
     }
     form.getPlayButton()->setEnabled(true);
-    (void)form.controller()->handlePointer({{160, 154}, lithe::PointerPhase::pressed, 0U});
-    (void)form.controller()->handlePointer({{160, 154}, lithe::PointerPhase::released, 0U});
+    std::ignore = form.controller()->handlePointer({{160, 154}, lithe::PointerPhase::pressed, 0U});
+    std::ignore = form.controller()->handlePointer({{160, 154}, lithe::PointerPhase::released, 0U});
     if (!check(form.getPlayButton()->text() == "PAUSE" &&
                    form.getPlaybackLabel()->text() == "PLAYING" &&
                    form.getPlayButton()->icon() == &menu::controls::symbols::kPause,
@@ -177,9 +178,9 @@ int main(int argc, char** argv)
     {
         return 1;
     }
-    (void)form.controller()->handlePointer({{160, 154}, lithe::PointerPhase::pressed, 0U});
-    (void)form.controller()->handlePointer({{0, 0}, lithe::PointerPhase::moved, 0U});
-    (void)form.controller()->handlePointer({{0, 0}, lithe::PointerPhase::released, 0U});
+    std::ignore = form.controller()->handlePointer({{160, 154}, lithe::PointerPhase::pressed, 0U});
+    std::ignore = form.controller()->handlePointer({{0, 0}, lithe::PointerPhase::moved, 0U});
+    std::ignore = form.controller()->handlePointer({{0, 0}, lithe::PointerPhase::released, 0U});
     if (!check(form.playbackState() == State::playing, "drag away cancels inherited activation"))
     {
         return 1;

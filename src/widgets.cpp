@@ -12,6 +12,7 @@
 #include <cstring>
 #include <functional>
 #include <limits>
+#include <tuple>
 
 namespace lithe
 {
@@ -105,9 +106,18 @@ LabelView::LabelView(Rect frame, const Font& font, std::string_view text, Style 
 
 void LabelView::setText(std::string_view text) noexcept
 {
-    if (mText != text)
+    // The view borrows the text. A caller that rewrites its own buffer in place
+    // and calls setText again passes an equal view, so no comparison can tell
+    // that the content changed: every call repaints.
+    mText = text;
+    invalidate();
+}
+
+void LabelView::setRawText(bool raw) noexcept
+{
+    if (mRawText != raw)
     {
-        mText = text;
+        mRawText = raw;
         invalidate();
     }
 }
@@ -117,15 +127,18 @@ void LabelView::drawSelf(Painter& painter, Rect absoluteFrame) noexcept
     View::drawSelf(painter, absoluteFrame);
     const Style current = resolvedStyle();
     const std::int32_t inset = 4;
-    painter.drawText({absoluteFrame.x + inset,
-                      absoluteFrame.y,
-                      absoluteFrame.width - (inset * 2),
-                      absoluteFrame.height},
-                     mText,
-                     mFont,
-                     current.foreground,
-                     current.textAlign,
-                     current.textScale);
+    TextLayoutOptions options{};
+    options.align = current.textAlign;
+    options.scale = current.textScale;
+    options.rawText = mRawText;
+    painter.drawTextLayout({absoluteFrame.x + inset,
+                            absoluteFrame.y,
+                            absoluteFrame.width - (inset * 2),
+                            absoluteFrame.height},
+                           mText,
+                           mFont,
+                           current.foreground,
+                           options);
 }
 
 ButtonView::ButtonView(Rect frame,
@@ -140,20 +153,15 @@ ButtonView::ButtonView(Rect frame,
 
 void ButtonView::setText(std::string_view text) noexcept
 {
-    if (mText != text)
-    {
-        mText = text;
-        invalidate();
-    }
+    // See LabelView::setText: an in-place rewrite compares equal, so every call repaints.
+    mText = text;
+    invalidate();
 }
 
 void ButtonView::setDetail(std::string_view detail) noexcept
 {
-    if (mDetail != detail)
-    {
-        mDetail = detail;
-        invalidate();
-    }
+    mDetail = detail;
+    invalidate();
 }
 
 void ButtonView::setBehavior(ButtonBehavior behavior) noexcept
@@ -639,7 +647,7 @@ std::expected<void, TextEditError> TextFieldView::cancelEdit() noexcept
 
 void TextFieldView::activate() noexcept
 {
-    (void)beginEdit();
+    std::ignore = beginEdit();
 }
 
 bool TextFieldView::handleKey(Key key) noexcept

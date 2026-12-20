@@ -78,13 +78,13 @@ struct SDRSpectrum final
         {
             ViewSpec& spec = result[1U];
             spec.kind = ViewKind::panel;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.frame = {0, 0, 480, 272};
         }
         {
             ViewSpec& spec = result[2U];
             spec.kind = ViewKind::label;
-            spec.parent = 1U;
+            spec.parent = std::uint16_t{1U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {12, 6, 104, 25};
             spec.text = "VFO A";
@@ -92,7 +92,7 @@ struct SDRSpectrum final
         {
             ViewSpec& spec = result[3U];
             spec.kind = ViewKind::label;
-            spec.parent = 1U;
+            spec.parent = std::uint16_t{1U};
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {120, 2, 246, 34};
             spec.text = "14.031.800";
@@ -101,7 +101,7 @@ struct SDRSpectrum final
         {
             ViewSpec& spec = result[4U];
             spec.kind = ViewKind::label;
-            spec.parent = 1U;
+            spec.parent = std::uint16_t{1U};
             spec.style.background = Color::fromLegacyValue(0x00067746U);
             spec.style.foreground = Color::fromLegacyValue(0x00ffffffU);
             spec.frame = {398, 8, 68, 23};
@@ -110,7 +110,7 @@ struct SDRSpectrum final
         {
             ViewSpec& spec = result[5U];
             spec.kind = ViewKind::label;
-            spec.parent = 1U;
+            spec.parent = std::uint16_t{1U};
             spec.style.foreground = Color::fromLegacyValue(0x008ab5cfU);
             spec.frame = {12, 38, 145, 17};
             spec.text = "B 14.034.200";
@@ -118,7 +118,7 @@ struct SDRSpectrum final
         {
             ViewSpec& spec = result[6U];
             spec.kind = ViewKind::label;
-            spec.parent = 1U;
+            spec.parent = std::uint16_t{1U};
             spec.style.foreground = Color::fromLegacyValue(0x008ab5cfU);
             spec.frame = {164, 38, 168, 17};
             spec.text = "SYNTHETIC INPUT";
@@ -126,7 +126,7 @@ struct SDRSpectrum final
         {
             ViewSpec& spec = result[7U];
             spec.kind = ViewKind::meter;
-            spec.parent = 1U;
+            spec.parent = std::uint16_t{1U};
             spec.style.accent = Color::fromLegacyValue(0x0052f083U);
             spec.style.background = Color::fromLegacyValue(0x001b2937U);
             spec.style.border = Color::fromLegacyValue(0x005d9cc6U);
@@ -136,13 +136,13 @@ struct SDRSpectrum final
         {
             ViewSpec& spec = result[8U];
             spec.kind = ViewKind::panel;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.frame = {0, 0, 480, 272};
         }
         {
             ViewSpec& spec = result[9U];
             spec.kind = ViewKind::plot;
-            spec.parent = 8U;
+            spec.parent = std::uint16_t{8U};
             spec.style.background = Color::fromLegacyValue(0x00071016U);
             spec.style.border = Color::fromLegacyValue(0x00337b9cU);
             spec.style.borderWidth = 1U;
@@ -152,13 +152,13 @@ struct SDRSpectrum final
         {
             ViewSpec& spec = result[10U];
             spec.kind = ViewKind::markerRange;
-            spec.parent = 8U;
+            spec.parent = std::uint16_t{8U};
             spec.frame = {12, 63, 456, 49};
         }
         {
             ViewSpec& spec = result[11U];
             spec.kind = ViewKind::axis;
-            spec.parent = 8U;
+            spec.parent = std::uint16_t{8U};
             spec.style.background = Color::fromLegacyValue(0x0008131fU);
             spec.style.foreground = Color::fromLegacyValue(0x008ab5cfU);
             spec.frame = {12, 112, 456, 17};
@@ -166,7 +166,7 @@ struct SDRSpectrum final
         {
             ViewSpec& spec = result[12U];
             spec.kind = ViewKind::waterfall;
-            spec.parent = 8U;
+            spec.parent = std::uint16_t{8U};
             spec.style.background = Color::fromLegacyValue(0x00020a20U);
             spec.style.border = Color::fromLegacyValue(0x00337b9cU);
             spec.style.borderWidth = 1U;
@@ -175,13 +175,13 @@ struct SDRSpectrum final
         {
             ViewSpec& spec = result[13U];
             spec.kind = ViewKind::panel;
-            spec.parent = 0U;
+            spec.parent = std::uint16_t{0U};
             spec.frame = {0, 0, 480, 272};
         }
         {
             ViewSpec& spec = result[14U];
             spec.kind = ViewKind::button;
-            spec.parent = 13U;
+            spec.parent = std::uint16_t{13U};
             spec.style.background = Color::fromLegacyValue(0x00164a78U);
             spec.style.border = Color::fromLegacyValue(0x005d9cc6U);
             spec.style.borderWidth = 1U;
@@ -192,7 +192,7 @@ struct SDRSpectrum final
         {
             ViewSpec& spec = result[15U];
             spec.kind = ViewKind::button;
-            spec.parent = 13U;
+            spec.parent = std::uint16_t{13U};
             spec.style.background = Color::fromLegacyValue(0x00164a78U);
             spec.style.border = Color::fromLegacyValue(0x005d9cc6U);
             spec.style.borderWidth = 1U;
@@ -203,7 +203,7 @@ struct SDRSpectrum final
         {
             ViewSpec& spec = result[16U];
             spec.kind = ViewKind::button;
-            spec.parent = 13U;
+            spec.parent = std::uint16_t{13U};
             spec.style.background = Color::fromLegacyValue(0x00164a78U);
             spec.style.border = Color::fromLegacyValue(0x005d9cc6U);
             spec.style.borderWidth = 1U;
@@ -214,7 +214,7 @@ struct SDRSpectrum final
         {
             ViewSpec& spec = result[17U];
             spec.kind = ViewKind::button;
-            spec.parent = 13U;
+            spec.parent = std::uint16_t{13U};
             spec.style.background = Color::fromLegacyValue(0x00164a78U);
             spec.style.border = Color::fromLegacyValue(0x005d9cc6U);
             spec.style.borderWidth = 1U;
@@ -225,7 +225,7 @@ struct SDRSpectrum final
         {
             ViewSpec& spec = result[18U];
             spec.kind = ViewKind::button;
-            spec.parent = 13U;
+            spec.parent = std::uint16_t{13U};
             spec.style.background = Color::fromLegacyValue(0x00164a78U);
             spec.style.border = Color::fromLegacyValue(0x005d9cc6U);
             spec.style.borderWidth = 1U;
@@ -236,7 +236,7 @@ struct SDRSpectrum final
         {
             ViewSpec& spec = result[19U];
             spec.kind = ViewKind::button;
-            spec.parent = 13U;
+            spec.parent = std::uint16_t{13U};
             spec.style.background = Color::fromLegacyValue(0x00164a78U);
             spec.style.border = Color::fromLegacyValue(0x005d9cc6U);
             spec.style.borderWidth = 1U;

@@ -108,6 +108,15 @@ public:
     {
         return mParent;
     }
+    // The next view in the parent's child order, or nullptr at the end.
+    View* nextSibling() noexcept
+    {
+        return mNextSibling;
+    }
+    const View* nextSibling() const noexcept
+    {
+        return mNextSibling;
+    }
     Rect frameInRoot() const noexcept;
     Rect frameRelativeTo(const View& ancestor) const noexcept;
 

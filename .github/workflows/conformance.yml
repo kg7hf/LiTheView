@@ -1,111 +1,298 @@
 name: LitheView conformance
 
+# Self-hosted runners only (owner decision 2026-12-17): never a GitHub-hosted runner, never an
+# artifact upload, never a tool installed by a job. tools/ci/check_workflows.py and tests/scripts/test_ci_tools.py enforce this.
+# The two runner label sets are the only values `runs-on` may have:
+#   [self-hosted, Linux, X64, litheview-linux]
+#   [self-hosted, Windows, X64, litheview-msvc]
+# Every job starts by printing and checking the tools it needs (tools/ci/check_runner_tools.py).
+
 on:
+  pull_request:
+  push:
+    branches:
+      - main
+  # A manual run runs every job; there is no scope to pick, so the gate never meets a skipped job.
   workflow_dispatch:
-    inputs:
-      scope:
-        description: Select only the evidence needed for this manual run
-        required: true
-        default: host
-        type: choice
-        options:
-          - host
-          - arm
-          - static-analysis
-          - all
 
 permissions:
   contents: read
 
 concurrency:
-  group: litheview-conformance-${{ github.ref }}
-  cancel-in-progress: true
+  group: litheview-conformance-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  host:
-    name: ${{ matrix.os }} / ${{ matrix.configuration }}
-    if: inputs.scope == 'host' || inputs.scope == 'all'
-    runs-on: ${{ matrix.os }}
+  host-linux:
+    name: Linux / ${{ matrix.configuration }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: [self-hosted, Linux, X64, litheview-linux]
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            configuration: Debug
-            build_win32: OFF
-          - os: ubuntu-latest
-            configuration: Release
-            build_win32: OFF
-          - os: windows-latest
-            configuration: Debug
-            build_win32: ON
-          - os: windows-latest
-            configuration: Release
-            build_win32: ON
+        configuration: [Debug, Release]
+    defaults:
+      run:
+        shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
-      - name: Initialize MSVC environment
-        if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
+      - name: Check runner tools
+        run: |
+          PY=$(command -v python3 || command -v python) || { echo "MISSING python3 on this runner"; exit 1; }
+          echo "PY=$PY" >> "$GITHUB_ENV"
+          # The image names its compiler g++-14 / gcc-14; use that one for the build and the check.
+          CXX=$(command -v g++-14 || command -v g++) || { echo "MISSING g++ on this runner"; exit 1; }
+          CC=$(command -v gcc-14 || command -v gcc) || { echo "MISSING gcc on this runner"; exit 1; }
+          export CXX CC
+          echo "CXX=$CXX" >> "$GITHUB_ENV"
+          echo "CC=$CC" >> "$GITHUB_ENV"
+          echo "BUILD_JOBS=$("$PY" tools/ci/check_runner_tools.py --jobs)" >> "$GITHUB_ENV"
+          "$PY" tools/ci/check_runner_tools.py linux-host
+
+      - name: Keep full logs outside the checkout
+        run: >-
+          "$PY" tools/ci/ci_logs.py --root "$GITHUB_WORKSPACE/../ci-logs"
+          --run "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --job "${{ github.job }}-${{ matrix.configuration }}" >> "$GITHUB_ENV"
 
       - name: Configure
         run: >-
+          "$PY" tools/ci/run_logged.py --name configure --log build/ci-logs/configure.log --
           cmake --fresh -S . -B build/host -G Ninja
           -DCMAKE_BUILD_TYPE=${{ matrix.configuration }}
           -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-          -DLITHEVIEW_BUILD_WIN32=${{ matrix.build_win32 }}
+          -DLITHEVIEW_BUILD_WIN32=OFF
           -DLITHEVIEW_BUILD_TESTS=ON
           -DLITHEVIEW_WARNINGS_AS_ERRORS=ON
 
       - name: Build
-        run: cmake --build build/host --parallel
+        run: >-
+          "$PY" tools/ci/run_logged.py --name build --log build/ci-logs/build.log --ok-tail 1 --
+          cmake --build build/host --parallel "$BUILD_JOBS"
+
+      # The same list memory-errors runs (tools/ci/linux-ctest-tests.txt).
+      - name: Check the test list
+        run: >-
+          "$PY" tools/ci/run_logged.py --name ctest-gate --log build/ci-logs/ctest-gate.log --ok-tail 3 --
+          "$PY" tools/ci/ctest_gate.py list build/host
 
       - name: Test
-        run: ctest --test-dir build/host --output-on-failure
+        run: >-
+          "$PY" tools/ci/run_logged.py --name ctest --log build/ci-logs/ctest.log --ok-tail 3 --
+          ctest --test-dir build/host --output-on-failure --no-tests=error
 
       - name: Install package
-        run: cmake --install build/host --prefix build/installed
+        run: >-
+          "$PY" tools/ci/run_logged.py --name install --log build/ci-logs/install.log --
+          cmake --install build/host --prefix build/installed
 
       - name: Configure installed-package consumer
         run: >-
+          "$PY" tools/ci/run_logged.py --name consumer-configure --log build/ci-logs/consumer-configure.log --
           cmake --fresh -S tests/package_consumer -B build/package-consumer -G Ninja
           -DCMAKE_BUILD_TYPE=${{ matrix.configuration }}
-          -DCMAKE_PREFIX_PATH=${{ github.workspace }}/build/installed
+          "-DCMAKE_PREFIX_PATH=${{ github.workspace }}/build/installed"
 
       - name: Build installed-package consumer
-        run: cmake --build build/package-consumer --parallel
+        run: >-
+          "$PY" tools/ci/run_logged.py --name consumer-build --log build/ci-logs/consumer-build.log --ok-tail 1 --
+          cmake --build build/package-consumer --parallel "$BUILD_JOBS"
 
       - name: Test installed-package consumer
-        run: ctest --test-dir build/package-consumer --output-on-failure
+        run: >-
+          "$PY" tools/ci/run_logged.py --name consumer-ctest --log build/ci-logs/consumer-ctest.log --ok-tail 3 --
+          ctest --test-dir build/package-consumer --output-on-failure --no-tests=error
+
+  # ASan + UBSan over the same Linux ctest graph as host-linux. A sanitizer report aborts the test
+  # (-fno-sanitize-recover=all), so the test and the job fail. There is no suppression file, no excluded
+  # test, no sanitizer environment variable, and tools/ci/ctest_gate.py sanitized refuses a build in which
+  # any compile or link lacks the flags or carries another sanitizer option, a test that sets a sanitizer
+  # option or runs a wrapper, and first-party source that defines __asan_default_options (and its
+  # relatives) or uses no_sanitize. -fno-sanitize=vptr: the portable code is built -fno-rtti
+  # (LITHEVIEW_DISABLE_EXCEPTIONS_RTTI), and the vptr check needs RTTI. This job does not run the
+  # installed-package consumer that host-linux runs: that tests the install layout and a consumer built
+  # with its own flags, not library code under sanitizers.
+  memory-errors:
+    name: Linux / memory errors (ASan + UBSan)
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: [self-hosted, Linux, X64, litheview-linux]
+    timeout-minutes: 45
+    env:
+      SANITIZER_FLAGS: -fsanitize=address,undefined -fno-sanitize=vptr -fno-sanitize-recover=all -fno-omit-frame-pointer
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Check runner tools
+        run: |
+          PY=$(command -v python3 || command -v python) || { echo "MISSING python3 on this runner"; exit 1; }
+          echo "PY=$PY" >> "$GITHUB_ENV"
+          CXX=$(command -v g++-14 || command -v g++) || { echo "MISSING g++ on this runner"; exit 1; }
+          CC=$(command -v gcc-14 || command -v gcc) || { echo "MISSING gcc on this runner"; exit 1; }
+          export CXX CC
+          echo "CXX=$CXX" >> "$GITHUB_ENV"
+          echo "CC=$CC" >> "$GITHUB_ENV"
+          echo "BUILD_JOBS=$("$PY" tools/ci/check_runner_tools.py --jobs)" >> "$GITHUB_ENV"
+          "$PY" tools/ci/check_runner_tools.py memory-errors
+
+      - name: Keep full logs outside the checkout
+        run: >-
+          "$PY" tools/ci/ci_logs.py --root "$GITHUB_WORKSPACE/../ci-logs"
+          --run "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --job "${{ github.job }}" >> "$GITHUB_ENV"
+
+      - name: Configure with the sanitizers
+        run: >-
+          "$PY" tools/ci/run_logged.py --name configure --log build/ci-logs/configure.log --
+          cmake --fresh -S . -B build/sanitized -G Ninja
+          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          -DLITHEVIEW_BUILD_WIN32=OFF
+          -DLITHEVIEW_BUILD_TESTS=ON
+          -DLITHEVIEW_WARNINGS_AS_ERRORS=ON
+          "-DCMAKE_C_FLAGS=$SANITIZER_FLAGS"
+          "-DCMAKE_CXX_FLAGS=$SANITIZER_FLAGS"
+          "-DCMAKE_EXE_LINKER_FLAGS=$SANITIZER_FLAGS"
+          "-DCMAKE_SHARED_LINKER_FLAGS=$SANITIZER_FLAGS"
+
+      - name: Build
+        run: >-
+          "$PY" tools/ci/run_logged.py --name build --log build/ci-logs/build.log --ok-tail 1 --
+          cmake --build build/sanitized --parallel "$BUILD_JOBS"
+
+      - name: Check the build and the test list
+        run: >-
+          "$PY" tools/ci/run_logged.py --name ctest-gate --log build/ci-logs/ctest-gate.log --ok-tail 3 --
+          "$PY" tools/ci/ctest_gate.py sanitized build/sanitized
+
+      - name: Test under the sanitizers
+        run: >-
+          "$PY" tools/ci/run_logged.py --name ctest --log build/ci-logs/ctest.log --ok-tail 3 --
+          ctest --test-dir build/sanitized --output-on-failure --no-tests=error
+
+  host-windows:
+    name: Windows MSVC / ${{ matrix.configuration }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: [self-hosted, Windows, X64, litheview-msvc]
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Debug, Release]
+    defaults:
+      run:
+        # `bash` on this runner is the WSL launcher (no distribution) and Windows PowerShell refuses
+        # the runner's script files (execution policy), so the steps are single cmd commands.
+        shell: cmd
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Check runner tools
+        run: |
+          where python >nul 2>&1 || (echo MISSING python on this runner& exit /b 1)
+          python tools/ci/check_runner_tools.py windows-host
+
+      - name: Keep full logs outside the checkout
+        run: >-
+          python tools/ci/ci_logs.py --root "%GITHUB_WORKSPACE%\..\ci-logs"
+          --run "%GITHUB_RUN_ID%-%GITHUB_RUN_ATTEMPT%" --job "${{ github.job }}-${{ matrix.configuration }}" >> "%GITHUB_ENV%"
+
+      - name: Configure
+        run: >-
+          python tools/ci/run_logged.py --name configure --log build/ci-logs/configure.log --
+          cmake --fresh -S . -B build/host -G Ninja
+          "-DCMAKE_BUILD_TYPE=${{ matrix.configuration }}"
+          "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"
+          "-DLITHEVIEW_BUILD_WIN32=ON"
+          "-DLITHEVIEW_BUILD_TESTS=ON"
+          "-DLITHEVIEW_WARNINGS_AS_ERRORS=ON"
+
+      - name: Build
+        run: >-
+          python tools/ci/run_logged.py --name build --log build/ci-logs/build.log --ok-tail 1 --
+          cmake --build build/host --parallel
+
+      - name: Test
+        run: >-
+          python tools/ci/run_logged.py --name ctest --log build/ci-logs/ctest.log --ok-tail 3 --
+          ctest --test-dir build/host --output-on-failure --no-tests=error
+
+      - name: Install package
+        run: >-
+          python tools/ci/run_logged.py --name install --log build/ci-logs/install.log --
+          cmake --install build/host --prefix build/installed
+
+      - name: Configure installed-package consumer
+        run: >-
+          python tools/ci/run_logged.py --name consumer-configure --log build/ci-logs/consumer-configure.log --
+          cmake --fresh -S tests/package_consumer -B build/package-consumer -G Ninja
+          "-DCMAKE_BUILD_TYPE=${{ matrix.configuration }}"
+          "-DCMAKE_PREFIX_PATH=${{ github.workspace }}/build/installed"
+
+      - name: Build installed-package consumer
+        run: >-
+          python tools/ci/run_logged.py --name consumer-build --log build/ci-logs/consumer-build.log --ok-tail 1 --
+          cmake --build build/package-consumer --parallel
+
+      - name: Test installed-package consumer
+        run: >-
+          python tools/ci/run_logged.py --name consumer-ctest --log build/ci-logs/consumer-ctest.log --ok-tail 3 --
+          ctest --test-dir build/package-consumer --output-on-failure --no-tests=error
 
   arm-cross-builds:
     name: Cortex-M33 and Cortex-M7 offline gates
-    if: inputs.scope == 'arm' || inputs.scope == 'all'
-    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: [self-hosted, Linux, X64, litheview-linux]
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
-      - name: Install Arm GNU Toolchain
+      - name: Check runner tools
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes gcc-arm-none-eabi libstdc++-arm-none-eabi-newlib ninja-build
+          PY=$(command -v python3 || command -v python) || { echo "MISSING python3 on this runner"; exit 1; }
+          echo "PY=$PY" >> "$GITHUB_ENV"
+          echo "BUILD_JOBS=$("$PY" tools/ci/check_runner_tools.py --jobs)" >> "$GITHUB_ENV"
+          "$PY" tools/ci/check_runner_tools.py arm
+
+      - name: Keep full logs outside the checkout
+        run: >-
+          "$PY" tools/ci/ci_logs.py --root "$GITHUB_WORKSPACE/../ci-logs"
+          --run "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --job "${{ github.job }}" >> "$GITHUB_ENV"
 
       - name: Configure Cortex-M33
         run: >-
+          "$PY" tools/ci/run_logged.py --name m33-configure --log build/ci-logs/m33-configure.log --
           cmake --fresh --preset cortex-m33-gcc-release-ninja -B build/ci-m33
           -DLITHEVIEW_WARNINGS_AS_ERRORS=ON
 
       - name: Build Cortex-M33 and enforce budgets
-        run: cmake --build build/ci-m33 --parallel
+        run: >-
+          "$PY" tools/ci/run_logged.py --name m33-build --log build/ci-logs/m33-build.log --ok-tail 3 --
+          cmake --build build/ci-m33 --parallel "$BUILD_JOBS"
 
       - name: Configure Cortex-M7
         run: >-
+          "$PY" tools/ci/run_logged.py --name m7-configure --log build/ci-logs/m7-configure.log --
           cmake --fresh --preset cortex-m7-gcc-release-ninja -B build/ci-m7
           -DLITHEVIEW_WARNINGS_AS_ERRORS=ON
 
       - name: Build Cortex-M7 portable Core
-        run: cmake --build build/ci-m7 --parallel
+        run: >-
+          "$PY" tools/ci/run_logged.py --name m7-build --log build/ci-logs/m7-build.log --ok-tail 1 --
+          cmake --build build/ci-m7 --parallel "$BUILD_JOBS"
 
       - name: Report embedded budget metrics
         run: |
@@ -115,16 +302,324 @@ jobs:
 
   static-analysis:
     name: Critical static-analysis profile
-    if: inputs.scope == 'static-analysis' || inputs.scope == 'all'
-    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: [self-hosted, Linux, X64, litheview-linux]
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
-      - name: Install analysis tools
+      - name: Check runner tools
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes clang-tidy cppcheck ninja-build ripgrep
+          PY=$(command -v python3 || command -v python) || { echo "MISSING python3 on this runner"; exit 1; }
+          echo "BUILD_JOBS=$("$PY" tools/ci/check_runner_tools.py --jobs)" >> "$GITHUB_ENV"
+          "$PY" tools/ci/check_runner_tools.py static-analysis
 
       - name: Run compiler, Cppcheck, and Clang-Tidy gates
         shell: pwsh
-        run: ./tools/run-static-analysis.ps1 -Generator Ninja
+        run: ./tools/run-static-analysis.ps1 -Generator Ninja -BuildJobs $env:BUILD_JOBS
+
+  checks:
+    name: Script tests, changed-line format, complexity
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: [self-hosted, Linux, X64, litheview-linux]
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The format, complexity and count-down checks compare with the merge base, so they need the whole history.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check runner tools
+        run: |
+          PY=$(command -v python3 || command -v python) || { echo "MISSING python3 on this runner"; exit 1; }
+          echo "PY=$PY" >> "$GITHUB_ENV"
+          # The format check wants clang-format 19.1.1: use the unversioned name or the 19 one.
+          CLANG_FORMAT=$(command -v clang-format || command -v clang-format-19 || true)
+          export CLANG_FORMAT
+          echo "CLANG_FORMAT=$CLANG_FORMAT" >> "$GITHUB_ENV"
+          # The script tests build a small program with --coverage: the image's g++-14 and its gcov-14.
+          CXX=$(command -v g++-14 || command -v g++ || true)
+          GCOV=$(command -v gcov-14 || command -v gcov || true)
+          export CXX GCOV
+          echo "CXX=$CXX" >> "$GITHUB_ENV"
+          echo "GCOV=$GCOV" >> "$GITHUB_ENV"
+          "$PY" tools/ci/check_runner_tools.py checks
+
+      - name: Keep full logs outside the checkout
+        run: >-
+          "$PY" tools/ci/ci_logs.py --root "$GITHUB_WORKSPACE/../ci-logs"
+          --run "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --job "${{ github.job }}" >> "$GITHUB_ENV"
+
+      - name: Script tests
+        run: >-
+          "$PY" tools/ci/run_logged.py --name script-tests --log build/ci-logs/script-tests.log --ok-tail 3 --
+          "$PY" tools/ci/run_script_tests.py --fail-on-skip
+
+      - name: Choose the base commit
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_BEFORE: ${{ github.event.before }}
+        run: |
+          BASE=origin/main
+          if [ "$EVENT_NAME" = push ] && [ -n "$EVENT_BEFORE" ] && [ "$EVENT_BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            BASE="$EVENT_BEFORE"
+          fi
+          echo "BASE=$BASE" >> "$GITHUB_ENV"
+          echo "base for the format, complexity and count-down checks: $BASE"
+
+      - name: Changed-line format (clang-format on the lines this change adds)
+        run: >-
+          "$PY" tools/ci/run_logged.py --name changed-format --log build/ci-logs/changed-format.log --ok-tail 3 --
+          "$PY" tools/check_changed_format.py --base "$BASE"
+
+      - name: Complexity allow-list (lizard)
+        run: >-
+          "$PY" tools/ci/run_logged.py --name complexity --log build/ci-logs/complexity.log --ok-tail 3 --
+          "$PY" tools/check_complexity.py --base "$BASE"
+
+      - name: Count-down ceilings (a last line that starts "OK, BUT" asks for a reviewer)
+        run: >-
+          "$PY" tools/ci/run_logged.py --name countdowns --log build/ci-logs/countdowns.log --ok-tail 15 --
+          "$PY" tools/check_countdowns.py --base "$BASE"
+
+  designer-tests:
+    name: Designer tests (Windows)
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: [self-hosted, Windows, X64, litheview-msvc]
+    timeout-minutes: 60
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    defaults:
+      run:
+        # Single cmd commands, for the same reason as host-windows. Windows only: App.Tests is a
+        # net10.0-windows program and Core.Tests runs the Windows PowerShell converter scripts (docs/CI.md).
+        shell: cmd
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Check runner tools
+        run: python tools/ci/check_runner_tools.py designer-windows
+
+      # The designer tests compare checked-in files byte for byte with generated output and with
+      # SHA-256 locks (resource manifests, generated headers). git on this runner converts LF to CRLF
+      # when it writes files, which changes the bytes (first run: Core 82/102), and a checkout does not
+      # rewrite a file whose content did not change, so the files are written again here with no
+      # conversion, whatever an earlier job on this runner left behind.
+      - name: Write the checked-out files byte for byte
+        run: >-
+          git -c core.autocrlf=false rm -r --cached -q . &&
+          git -c core.autocrlf=false reset --hard -q &&
+          git status --short
+
+      - name: Keep full logs outside the checkout
+        run: >-
+          python tools/ci/ci_logs.py --root "%GITHUB_WORKSPACE%\..\ci-logs"
+          --run "%GITHUB_RUN_ID%-%GITHUB_RUN_ATTEMPT%" --job "${{ github.job }}" >> "%GITHUB_ENV%"
+
+      # The preset names the MinGW Makefiles generator, and the compiler is pinned to the MinGW one so
+      # that the worker does not change with the order of the runner's PATH (the Visual Studio
+      # environment also puts cl on it). That is the compiler the first green run used (GNU 14.2.0).
+      - name: Configure the native preview worker
+        run: >-
+          python tools/ci/run_logged.py --name worker-configure --log build/ci-logs/worker-configure.log --
+          cmake --fresh --preset windows-mingw-debug -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+
+      - name: Build the native preview worker
+        run: >-
+          python tools/ci/run_logged.py --name worker-build --log build/ci-logs/worker-build.log --ok-tail 1 --
+          cmake --build build/windows-mingw-debug --target litheview_designer_preview_worker --parallel 2
+
+      - name: Build the designer solution (warnings are errors)
+        run: >-
+          python tools/ci/run_logged.py --name designer-build --log build/ci-logs/designer-build.log --ok-tail 3 --
+          dotnet build tools/designer/LitheView.Designer.sln -c Release
+
+      # Core, App and Service, each held to an exact count (tools/ci/run_designer_tests.py): a lower
+      # count, a failed test, a test that did not run or a non-zero exit fails the job. Never retried.
+      - name: Run the designer tests (Core, App, Service)
+        run: >-
+          python tools/ci/run_logged.py --name designer-tests --log build/ci-logs/designer-tests.log --ok-tail 6 --fail-tail 120 --
+          python tools/ci/run_designer_tests.py
+
+  terminal-proof-linux:
+    name: Terminal compiler proof, GCC / ${{ matrix.configuration }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: [self-hosted, Linux, X64, litheview-linux]
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Debug, Release]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Check runner tools
+        run: |
+          PY=$(command -v python3 || command -v python) || { echo "MISSING python3 on this runner"; exit 1; }
+          echo "PY=$PY" >> "$GITHUB_ENV"
+          CXX=$(command -v g++-14 || command -v g++) || { echo "MISSING g++ on this runner"; exit 1; }
+          CC=$(command -v gcc-14 || command -v gcc) || { echo "MISSING gcc on this runner"; exit 1; }
+          export CXX CC
+          echo "CXX=$CXX" >> "$GITHUB_ENV"
+          echo "CC=$CC" >> "$GITHUB_ENV"
+          echo "BUILD_JOBS=$("$PY" tools/ci/check_runner_tools.py --jobs)" >> "$GITHUB_ENV"
+          "$PY" tools/ci/check_runner_tools.py linux-host
+
+      - name: Keep full logs outside the checkout
+        run: >-
+          "$PY" tools/ci/ci_logs.py --root "$GITHUB_WORKSPACE/../ci-logs"
+          --run "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --job "${{ github.job }}-${{ matrix.configuration }}" >> "$GITHUB_ENV"
+
+      - name: Configure the LitheView package
+        run: >-
+          "$PY" tools/ci/run_logged.py --name package-configure --log build/ci-logs/package-configure.log --
+          cmake --fresh -S . -B build/package -G Ninja
+          -DCMAKE_BUILD_TYPE=${{ matrix.configuration }}
+          -DLITHEVIEW_DESTINATION_FORMAT=ALL
+          -DLITHEVIEW_BUILD_WIN32=OFF
+          -DLITHEVIEW_BUILD_TESTS=OFF
+          -DLITHEVIEW_WARNINGS_AS_ERRORS=ON
+
+      - name: Build the LitheView package
+        run: >-
+          "$PY" tools/ci/run_logged.py --name package-build --log build/ci-logs/package-build.log --ok-tail 1 --
+          cmake --build build/package --parallel "$BUILD_JOBS"
+
+      - name: Install the LitheView package
+        run: >-
+          "$PY" tools/ci/run_logged.py --name package-install --log build/ci-logs/package-install.log --
+          cmake --install build/package --prefix build/installed
+
+      - name: Configure the proof under the terminal's compiler options
+        run: >-
+          "$PY" tools/ci/run_logged.py --name proof-configure --log build/ci-logs/proof-configure.log --
+          cmake --fresh -S tests/terminal_compiler_proof -B build/terminal-proof -G Ninja
+          -DCMAKE_BUILD_TYPE=${{ matrix.configuration }}
+          "-DCMAKE_PREFIX_PATH=${{ github.workspace }}/build/installed"
+
+      - name: Build the proof (warnings are errors)
+        run: >-
+          "$PY" tools/ci/run_logged.py --name proof-build --log build/ci-logs/proof-build.log --ok-tail 1 --
+          cmake --build build/terminal-proof --parallel "$BUILD_JOBS"
+
+      - name: Run the proof
+        run: >-
+          "$PY" tools/ci/run_logged.py --name proof-ctest --log build/ci-logs/proof-ctest.log --ok-tail 3 --
+          ctest --test-dir build/terminal-proof --output-on-failure --no-tests=error
+
+  terminal-proof-windows:
+    name: Terminal compiler proof, MSVC / ${{ matrix.configuration }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: [self-hosted, Windows, X64, litheview-msvc]
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Debug, Release]
+    defaults:
+      run:
+        # `bash` on this runner is the WSL launcher (no distribution) and Windows PowerShell refuses
+        # the runner's script files (execution policy), so the steps are single cmd commands.
+        shell: cmd
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Check runner tools
+        run: |
+          where python >nul 2>&1 || (echo MISSING python on this runner& exit /b 1)
+          python tools/ci/check_runner_tools.py windows-host
+
+      - name: Keep full logs outside the checkout
+        run: >-
+          python tools/ci/ci_logs.py --root "%GITHUB_WORKSPACE%\..\ci-logs"
+          --run "%GITHUB_RUN_ID%-%GITHUB_RUN_ATTEMPT%" --job "${{ github.job }}-${{ matrix.configuration }}" >> "%GITHUB_ENV%"
+
+      - name: Configure the LitheView package
+        run: >-
+          python tools/ci/run_logged.py --name package-configure --log build/ci-logs/package-configure.log --
+          cmake --fresh -S . -B build/package -G Ninja
+          "-DCMAKE_BUILD_TYPE=${{ matrix.configuration }}"
+          "-DLITHEVIEW_DESTINATION_FORMAT=ALL"
+          "-DLITHEVIEW_BUILD_WIN32=OFF"
+          "-DLITHEVIEW_BUILD_TESTS=OFF"
+          "-DLITHEVIEW_WARNINGS_AS_ERRORS=ON"
+
+      - name: Build the LitheView package
+        run: >-
+          python tools/ci/run_logged.py --name package-build --log build/ci-logs/package-build.log --ok-tail 1 --
+          cmake --build build/package --parallel
+
+      - name: Install the LitheView package
+        run: >-
+          python tools/ci/run_logged.py --name package-install --log build/ci-logs/package-install.log --
+          cmake --install build/package --prefix build/installed
+
+      - name: Configure the proof under the terminal's compiler options
+        run: >-
+          python tools/ci/run_logged.py --name proof-configure --log build/ci-logs/proof-configure.log --
+          cmake --fresh -S tests/terminal_compiler_proof -B build/terminal-proof -G Ninja
+          "-DCMAKE_BUILD_TYPE=${{ matrix.configuration }}"
+          "-DCMAKE_PREFIX_PATH=${{ github.workspace }}/build/installed"
+
+      - name: Build the proof (warnings are errors)
+        run: >-
+          python tools/ci/run_logged.py --name proof-build --log build/ci-logs/proof-build.log --ok-tail 1 --
+          cmake --build build/terminal-proof --parallel
+
+      - name: Run the proof
+        run: >-
+          python tools/ci/run_logged.py --name proof-ctest --log build/ci-logs/proof-ctest.log --ok-tail 3 --
+          ctest --test-dir build/terminal-proof --output-on-failure --no-tests=error
+
+  # One stable name for branch protection. It is never skipped: it fails unless every other job
+  # succeeded (a skipped or cancelled job is a failure), and it fails for a pull request from a
+  # fork, whose jobs do not run. The decision is tools/ci/merge_gate.py (unit-tested). The first
+  # step runs before any code of the pull request is checked out, and the checkout is only reached
+  # for a pull request from this repository.
+  merge-gate:
+    name: Merge gate
+    if: ${{ always() }}
+    needs: [host-linux, memory-errors, host-windows, arm-cross-builds, static-analysis, checks, designer-tests, terminal-proof-linux, terminal-proof-windows]
+    runs-on: [self-hosted, Linux, X64, litheview-linux]
+    timeout-minutes: 5
+    steps:
+      - name: Refuse a pull request from a fork
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          if [ "$EVENT_NAME" = pull_request ] && [ "$HEAD_REPOSITORY" != "$REPOSITORY" ]; then
+            echo "Merge gate FAILED: pull request from a fork ($HEAD_REPOSITORY): its jobs do not run here."
+            exit 1
+          fi
+
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Require every job to have succeeded
+        shell: bash
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          PY=$(command -v python3 || command -v python) || { echo "MISSING python3 on this runner"; exit 1; }
+          "$PY" tools/ci/merge_gate.py --require host-linux --require memory-errors --require host-windows --require arm-cross-builds --require static-analysis --require checks --require designer-tests --require terminal-proof-linux --require terminal-proof-windows

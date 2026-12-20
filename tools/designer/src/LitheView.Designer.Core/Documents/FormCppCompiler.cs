@@ -356,7 +356,7 @@ public static class FormCppCompiler
             }
             if (component.ParentIndex.HasValue)
             {
-                output.AppendLine($"            spec.parent = {component.ParentIndex.Value}U;");
+                output.AppendLine($"            spec.parent = std::uint16_t{{{component.ParentIndex.Value}U}};");
             }
             foreach (ResolvedFormProperty property in component.Properties)
             {

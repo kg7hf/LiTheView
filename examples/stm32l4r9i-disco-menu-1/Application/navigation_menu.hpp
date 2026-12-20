@@ -8,6 +8,9 @@
 #include "lithe/application.hpp"
 #include "lithe/tiled_renderer.hpp"
 #include "menu_composition.hpp"
+
+#include <tuple>
+
 namespace menu
 {
 template <typename Pages> class MenuRuntime final
@@ -82,7 +85,7 @@ public:
                 return true;
             }
         }
-        (void)mApplication.handleKey(key);
+        std::ignore = mApplication.handleKey(key);
         return applyRequests();
     }
     [[nodiscard]] bool pointer(const lithe::PointerEvent& event) noexcept
@@ -91,14 +94,14 @@ public:
         {
             return false;
         }
-        (void)mApplication.handlePointer(event);
+        std::ignore = mApplication.handlePointer(event);
         return applyRequests();
     }
     void cancelPointer() noexcept
     {
         if (auto* active = mApplication.activeController(); active != nullptr)
         {
-            (void)active->cancelPointerCapture();
+            std::ignore = active->cancelPointerCapture();
         }
     }
     [[nodiscard]] bool navigate(Event event) noexcept

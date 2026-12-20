@@ -24,8 +24,10 @@ public static class DesignerProjectForms
         return name;
     }
 
+    // A project with a C++ namespace always gives each screen its own directory: its project target
+    // lists the screens, and a project that is later given a second screen keeps every path.
     public static bool HasOwnDirectory(DesignerWorkspace workspace, string output) =>
-        output.Contains("{form}", StringComparison.Ordinal) ||
+        output.Contains("{form}", StringComparison.Ordinal) || workspace.Manifest.CppNamespace is not null ||
         (workspace.Manifest.Forms.Length > 1 && workspace.Form.Id != "form.main");
 
     public static string OutputDirectory(DesignerWorkspace workspace, string output)
@@ -34,7 +36,8 @@ public static class DesignerProjectForms
             return output.Replace("{form}", Name(workspace.FormPath), StringComparison.Ordinal);
         // Legacy single-form projects used form.main. Its location must not depend
         // on manifest ordering (the canonicalizer sorts form paths).
-        if (workspace.Manifest.Forms.Length > 1 && LoadAll(workspace).Count(item => item.Form.Id == "form.main") != 1)
+        if (workspace.Manifest.CppNamespace is null && workspace.Manifest.Forms.Length > 1 &&
+            LoadAll(workspace).Count(item => item.Form.Id == "form.main") != 1)
             throw new InvalidDataException("Multi-form projects without a legacy form.main require {form} in componentDirectory.");
         // Preserve the original single-form output when a second screen is added.
         return HasOwnDirectory(workspace, output) ? Path.Combine(output, Name(workspace.FormPath)) : output;

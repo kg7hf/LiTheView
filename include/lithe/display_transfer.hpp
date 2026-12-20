@@ -38,7 +38,7 @@ struct DisplayTransferToken
     }
 };
 
-enum class DisplayTransferStatus : std::uint8_t
+enum class [[nodiscard]] DisplayTransferStatus : std::uint8_t
 {
     completed,
     pending,

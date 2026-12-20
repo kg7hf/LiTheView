@@ -41,6 +41,10 @@
     },
     "select": {
       "type": "boolean"
+    },
+    "wheel": {
+      "type": "boolean",
+      "description": "A scroll wheel or other continuous scroll input. Optional: absent means false, and the canonical form omits it when false, so existing hashes do not change."
     }
   }
 }

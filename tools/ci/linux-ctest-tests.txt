@@ -1,0 +1,33 @@
+# The tests of the Linux ctest graph (host-linux and memory-errors), as `ctest -N` names them.
+# tools/ci/ctest_gate.py holds both jobs to exactly this list: adding or removing a test means editing it.
+litheview_designer_preview_tests
+litheview_tests
+litheview_control_objects_tests
+litheview_n2_core_widgets_tests
+litheview_terminal_fonts_tests
+litheview_font_sizes_tests
+litheview_control_events_tests
+litheview_drop_down_tests
+litheview_list_view_tests
+litheview_transparent_sibling_tests
+litheview_telemetry_views_tests
+litheview_text_events_tests
+litheview_text_setpoint_tests
+litheview_view_spec_parent_tests
+litheview_framebuffer_free_tests
+litheview_storage_layout_tests
+litheview_r2_render_tests
+litheview_native_cell_tests
+litheview_native_preview_tests
+litheview_display_definition_tests
+litheview_surface_input_tests
+litheview_surface_layout_adapter_tests
+litheview_surface_layout_tests
+litheview_round_surface_tests
+litheview_cast_audit
+litheview_cast_audit_self_tests
+litheview_first_page_robustness_tests
+litheview_golden_frames
+litheview_golden_frames_self_tests
+litheview_headless_platform_tests
+litheview_headless_form_tests
