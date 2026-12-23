@@ -10,6 +10,7 @@
 #include "lithe/display_transfer.hpp"
 #include "lithe/font.hpp"
 #include "lithe/gesture.hpp"
+#include "lithe/grid_view.hpp"
 #include "lithe/layout.hpp"
 #include "lithe/layout_validation.hpp"
 #include "lithe/painter.hpp"

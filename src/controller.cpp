@@ -24,6 +24,11 @@ int focusDirection(Key key) noexcept
         return 1;
     case Key::select:
     case Key::back:
+    case Key::home:
+    case Key::end:
+    case Key::pageUp:
+    case Key::pageDown:
+    case Key::deleteKey:
         break;
     }
     return 0;
@@ -44,6 +49,24 @@ View* nextFocusBranch(View& current, const View& root) noexcept
         }
     }
     return nullptr;
+}
+
+// H6: a press that no enabled control took, but that landed on a focusable control the page has
+// disabled, is told to the delegate so the page can say why. The press itself is never taken.
+bool reportRefusedPress(ViewController& controller,
+                        ControllerDelegate* delegate,
+                        View& root,
+                        Point position) noexcept
+{
+    if (delegate == nullptr)
+    {
+        return false;
+    }
+    if (View* const refused = root.hitTestRefused(position))
+    {
+        delegate->onControlPressRefused(controller, *refused);
+    }
+    return false;
 }
 
 } // namespace
@@ -375,6 +398,29 @@ bool ViewController::handleTextInput(char32_t codepoint) noexcept
                                              });
 }
 
+bool ViewController::handleWheel(Point position, std::int32_t delta) noexcept
+{
+    if (mDispatching || mCapturedPointer != nullptr || delta == 0)
+    {
+        return false;
+    }
+    const DispatchGuard dispatch{*this};
+    clearInvalidFocus();
+    for (View* view = mRoot.hitTestDeepest(position); view != nullptr && inputEligible(*view);
+         view = view == &mRoot ? nullptr : view->parent())
+    {
+        if (dispatchTo(*view,
+                       [&]() noexcept
+                       {
+                           return view->handleScroll(delta);
+                       }))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool ViewController::handlePointer(Point point) noexcept
 {
     const bool pressed = handlePointer({point, PointerPhase::pressed, 0U});
@@ -410,7 +456,7 @@ bool ViewController::handlePointer(PointerEvent event) noexcept
         View* const target = mRoot.hitTestPointer(event.position);
         if (target == nullptr)
         {
-            return false;
+            return reportRefusedPress(*this, mDelegate, mRoot, event.position);
         }
         if (target->focusable())
         {

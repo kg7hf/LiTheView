@@ -198,6 +198,12 @@ bool Application::handleTextInput(char32_t codepoint) noexcept
     return !mTransition.active && controller != nullptr && controller->handleTextInput(codepoint);
 }
 
+bool Application::handleWheel(Point position, std::int32_t delta) noexcept
+{
+    ViewController* controller = activeController();
+    return !mTransition.active && controller != nullptr && controller->handleWheel(position, delta);
+}
+
 bool Application::handlePointer(Point point) noexcept
 {
     const bool pressed = handlePointer({point, PointerPhase::pressed, 0U, 0U});

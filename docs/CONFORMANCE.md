@@ -73,6 +73,36 @@ only). The generated-font and packed-only Core ceilings measure below their limi
 and 64,608 to 64,696 of 68,000) and were not changed. The archive totals include code a program may
 never link; the ceilings are regression gates, not a measurement of any firmware image.
 
+## N4 slice 1 allowance (2026-12-21)
+
+The grid, the text caret, label wrap, the mouse wheel with the Home, End, Page up, Page down and Delete
+keys, and the refused-press report (N4 slice 1) raise the archive sums. Figures are Arm GNU 14.2, RGB565,
+against the `709eecb` baseline of 93,242 (standard), 71,098 (round) and 64,898 (Core archive alone).
+
+Code cost, 5,420 bytes of text on every sum (standard 98,662, round 76,518, Core alone 70,297; data and
+bss unchanged at 16 and 8, largest stack frame unchanged at 840):
+
+| Item | Where | Text |
+| --- | --- | --- |
+| Grid (`GridView`) | `grid_view.cpp`, its own object | +3,819 |
+| Text caret and label wrap | `widgets.cpp` | +986 (together; the caret is the larger part) |
+| Wheel route, the new keys, refused press | `controller.cpp` +184, `view.cpp` +340, `application.cpp` +42 | +566 |
+| Headless wheel event and small hooks | `headless.cpp`, `translation.cpp` | a few bytes |
+
+Who pays. The check sums whole library files, so every profile shows the full 5,420 bytes. A linked
+program pays only for what it uses: no Core object refers to `grid_view.cpp`, so a program without a grid
+does not link it; the caret and label wrap sit inside `TextFieldView` and `LabelView`, so a program that
+uses a text field or a label links them; the wheel route, the keys and the refused-press hook sit in the
+controller and `View`, so every program that links the controller pays them (566 bytes). RAM: no member
+was added to `View`; `TextFieldView` and `LabelView` take the new fields from tail padding (their
+`memory_budget.cpp` ceilings are unchanged), and `GridView` is 120 bytes or less on the target like
+`ListView`. `StaticLayout` is unchanged because the grid has no `ViewKind` yet.
+
+Allowance. One named allowance, 5,500 bytes (`litheview_n4_slice1_input_grid_text_allowance`), applies
+to every Core archive ceiling: standard compact-font 99,200, round 79,700, Core alone 73,500, generated-font
+variants +5,500. It is a regression ceiling, not a measurement of any firmware image.
+
+
 ## Follow-up cleanup validation (2026-10-16)
 
 The follow-up pass under `build/cleanup-pass2` passes Debug and Release CTest (15/15 each), installed

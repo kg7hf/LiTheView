@@ -122,6 +122,10 @@ public:
 
     virtual bool handleKey(Key key) noexcept;
     virtual bool handleTextInput(char32_t codepoint) noexcept;
+    // One wheel step reaching this view or, when a view under the pointer declines it, an ancestor.
+    // delta is in 1/120 of a notch, positive away from the user (up), as the platform reports it.
+    // Returns true when the view used it. The default declines.
+    virtual bool handleScroll(std::int32_t delta) noexcept;
     virtual void handlePointerEvent(PointerEvent event) noexcept;
     virtual void pointerPressed(Point localPoint) noexcept;
     virtual void activate() noexcept
@@ -150,6 +154,12 @@ public:
     void render(Painter& painter, Point parentOrigin = {}, bool force = false) noexcept;
     View* hitTestFocusable(Point point, Point parentOrigin = {}) noexcept;
     View* hitTestPointer(Point point, Point parentOrigin = {}) noexcept;
+    // The deepest visible, enabled view under the point, focusable or not; a wheel goes there.
+    View* hitTestDeepest(Point point, Point parentOrigin = {}) noexcept;
+    // The topmost visible control under the point that is disabled itself or sits under a
+    // disabled ancestor: the control a press was refused by. Null when there is none.
+    View*
+    hitTestRefused(Point point, Point parentOrigin = {}, bool ancestorDisabled = false) noexcept;
 
 protected:
     void invalidateRootRegion(Rect region) noexcept;

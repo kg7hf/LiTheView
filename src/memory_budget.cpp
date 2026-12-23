@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2012-2026 Paul R. Decker
 // SPDX-License-Identifier: GPL-3.0-only
 
+#include "lithe/grid_view.hpp"
 #include "lithe/layout.hpp"
 
 #include <cstddef>
@@ -28,6 +29,9 @@ constexpr std::size_t kPlotViewMaximumBytes{120U};
 constexpr std::size_t kAxisViewMaximumBytes{112U};
 constexpr std::size_t kMarkerRangeViewMaximumBytes{112U};
 constexpr std::size_t kMeterViewMaximumBytes{120U};
+// GridView is a core class placed by override, not a StaticLayout member: it keeps the ListView
+// ceiling.
+constexpr std::size_t kGridViewMaximumBytes{120U};
 constexpr std::size_t kBudgetedLayoutViewCapacity{16U};
 // ListView is 120 bytes on the 32-bit target. The measured StaticLayout<16>
 // footprint grows from its previous ceiling by 48 bytes.
@@ -54,6 +58,9 @@ static_assert(sizeof(void*) != kCortexMAddressBytes ||
 static_assert(sizeof(void*) != kCortexMAddressBytes ||
                   sizeof(lithe::TabView) <= kTabViewMaximumBytes,
               "TabView exceeded the small-target per-widget RAM budget");
+static_assert(sizeof(void*) != kCortexMAddressBytes ||
+                  sizeof(lithe::GridView) <= kGridViewMaximumBytes,
+              "GridView exceeded the small-target per-widget RAM budget");
 static_assert(sizeof(void*) != kCortexMAddressBytes ||
                   sizeof(lithe::WheelPickerView) <= kWheelPickerViewMaximumBytes,
               "WheelPickerView exceeded the small-target per-widget RAM budget");

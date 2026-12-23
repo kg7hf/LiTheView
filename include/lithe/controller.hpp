@@ -82,6 +82,14 @@ public:
                                             [[maybe_unused]] TextEdit event) noexcept
     {
     }
+    // A press landed on a control that is disabled (or sits under a disabled panel): the control
+    // takes no input, and the press is reported here instead so the page can say why. Touch has
+    // no hover to show a reason. Called once per press, on the press and not on the release; no
+    // capture starts and no action is sent. The default does nothing.
+    virtual void onControlPressRefused([[maybe_unused]] ViewController& controller,
+                                       [[maybe_unused]] View& control) noexcept
+    {
+    }
     virtual bool onGesture([[maybe_unused]] ViewController& controller,
                            [[maybe_unused]] GestureEvent event) noexcept
     {
@@ -133,6 +141,11 @@ public:
     [[nodiscard]] FocusResult focusPrevious() noexcept;
     [[nodiscard]] FocusResult focus(View& view) noexcept;
     bool handleTextInput(char32_t codepoint) noexcept;
+    // A wheel step at a root position: the deepest visible, enabled view under it, then its
+    // ancestors, are offered View::handleScroll until one uses it. It changes no focus, starts no
+    // capture and is refused while a press is held or an event is being dispatched. delta is the
+    // platform's, 120 to a notch, positive away from the user.
+    bool handleWheel(Point position, std::int32_t delta) noexcept;
     bool handlePointer(PointerEvent event) noexcept;
     bool handlePointer(Point point) noexcept;
     bool handleGesture(GestureEvent event) noexcept;

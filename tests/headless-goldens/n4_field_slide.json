@@ -1,0 +1,30 @@
+{
+  "schema": "lithe-golden-frame",
+  "version": 1,
+  "name": "n4_field_slide",
+  "pixelFormat": "rgb565",
+  "width": 480,
+  "height": 272,
+  "bandRows": 16,
+  "crc32": "a85efa15",
+  "fnv1a64": "a04b919a3f10ea4f",
+  "bands": [
+    "c9bb42e0",
+    "236fe7ef",
+    "70c41557",
+    "e36b9692",
+    "966f8922",
+    "3b75436f",
+    "9f64b101",
+    "2b0af071",
+    "8546bd30",
+    "9520551f",
+    "e67ff693",
+    "53e16516",
+    "8f48be73",
+    "7aac8fc4",
+    "791532a1",
+    "c59572e2",
+    "afedac25"
+  ]
+}

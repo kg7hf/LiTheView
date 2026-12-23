@@ -103,6 +103,8 @@ public:
 
     bool handleKey(Key key) noexcept;
     bool handleTextInput(char32_t codepoint) noexcept;
+    // See ViewController::handleWheel. Rejected while a scene transition is active.
+    bool handleWheel(Point position, std::int32_t delta) noexcept;
     // Input is rejected while a scene transition is active. Starting any
     // navigation operation first cancels pointer capture and gesture tracking.
     // Presses must start inside a valid viewport. Captured movement continues

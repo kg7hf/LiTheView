@@ -1,0 +1,30 @@
+{
+  "schema": "lithe-golden-frame",
+  "version": 1,
+  "name": "n4_field_caret",
+  "pixelFormat": "rgb565",
+  "width": 480,
+  "height": 272,
+  "bandRows": 16,
+  "crc32": "04bee37b",
+  "fnv1a64": "d869e71011f1c276",
+  "bands": [
+    "d3e9a7ba",
+    "7ae36726",
+    "70c41557",
+    "e36b9692",
+    "966f8922",
+    "3b75436f",
+    "9f64b101",
+    "2b0af071",
+    "69121656",
+    "d3c4112c",
+    "e67ff693",
+    "53e16516",
+    "8f48be73",
+    "7aac8fc4",
+    "791532a1",
+    "c59572e2",
+    "afedac25"
+  ]
+}

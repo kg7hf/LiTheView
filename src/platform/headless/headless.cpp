@@ -96,6 +96,11 @@ InputOutcome Session::pointer(PointerPhase phase, Point at) noexcept
     return outcomeOf(mApplication.handlePointer(PointerEvent{at, phase, 0U, mNowMs}));
 }
 
+InputOutcome Session::wheel(Point at, std::int32_t delta) noexcept
+{
+    return outcomeOf(mApplication.handleWheel(at, delta));
+}
+
 InputOutcome Session::advance(std::uint32_t milliseconds) noexcept
 {
     mNowMs += milliseconds;
@@ -131,6 +136,9 @@ bool Session::step(const ScriptEvent& event, CaptureSink* sink, PlayResult& resu
     case EventKind::move:
     case EventKind::release:
         outcome = pointer(phaseOf(event.kind), event.position);
+        break;
+    case EventKind::wheel:
+        outcome = wheel(event.position, event.delta);
         break;
     case EventKind::advance:
         // Time that changes nothing is not an unhandled input.

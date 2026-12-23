@@ -426,7 +426,13 @@ enum class Key : std::uint8_t
     select,
     back,
     tab,
-    backTab
+    backTab,
+    // Editing and paging keys of a keyboard. Views that have no use for one decline it.
+    home,
+    end,
+    pageUp,
+    pageDown,
+    deleteKey
 };
 
 enum class PointerPhase : std::uint8_t

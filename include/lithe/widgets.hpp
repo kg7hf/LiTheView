@@ -38,6 +38,27 @@ public:
     {
         return mRawText;
     }
+    // Text that is wider than the label breaks at word ends (TextWrap::word) or at any
+    // character, one line below the next inside the frame; none, the default, keeps one line.
+    // A word wider than the label is broken where it must be.
+    void setWrap(TextWrap wrap) noexcept;
+    TextWrap wrap() const noexcept
+    {
+        return mWrap;
+    }
+    // At most this many lines are drawn; 0, the default, draws as many as the frame holds.
+    void setMaxLines(std::uint16_t lines) noexcept;
+    std::uint16_t maxLines() const noexcept
+    {
+        return mMaxLines;
+    }
+    // Text that does not fit ends in "..." instead of being cut off. This also applies to a
+    // label that does not wrap.
+    void setEllipsis(bool ellipsis) noexcept;
+    bool ellipsis() const noexcept
+    {
+        return mEllipsis;
+    }
 
 protected:
     void drawSelf(Painter& painter, Rect absoluteFrame) noexcept override;
@@ -46,6 +67,10 @@ private:
     const Font& mFont;
     std::string_view mText;
     bool mRawText{false};
+    // Tail padding again: these three fit where the bool leaves room.
+    bool mEllipsis{false};
+    TextWrap mWrap{TextWrap::none};
+    std::uint16_t mMaxLines{0U};
 };
 
 // Momentary buttons are non-latching: they show the pressed state only while a
@@ -245,6 +270,15 @@ public:
     {
         return mEditing;
     }
+    // The insertion point: a byte index into text(), always on a character boundary. A field
+    // starts, and after setText(), beginEdit() and a cancelled edit stays, at the end, so typing
+    // appends as it always did. Left, Right, Home, End and Delete move or use it while the field
+    // is editing; a field with no edit buffer has no editing state, so Home, End and Delete work
+    // while it is focused and Left and Right keep moving the focus.
+    std::size_t caret() const noexcept;
+    // Moves the insertion point to the nearest boundary at or before index. False while a
+    // callback of this field is running.
+    [[nodiscard]] bool setCaret(std::size_t index) noexcept;
     [[nodiscard]] std::expected<void, TextEditError> beginEdit() noexcept;
     [[nodiscard]] std::expected<void, TextEditError> commitEdit() noexcept;
     [[nodiscard]] std::expected<void, TextEditError> cancelEdit() noexcept;
@@ -263,6 +297,13 @@ protected:
 private:
     bool startEdit() noexcept;
     void restoreEdit() noexcept;
+    bool caretKeysUsable() const noexcept;
+    void placeCaret(std::size_t index) noexcept;
+    [[nodiscard]] bool moveCaretKey(Key key) noexcept;
+    [[nodiscard]] std::size_t caretStep(bool forward) const noexcept;
+    [[nodiscard]] bool eraseBeforeCaret() noexcept;
+    [[nodiscard]] bool eraseAtCaret() noexcept;
+    [[nodiscard]] bool eraseRange(std::size_t from, std::size_t to) noexcept;
     std::string_view initialText() const noexcept;
     std::size_t length() const noexcept;
 
@@ -272,6 +313,10 @@ private:
     std::span<char> mEditBuffer;
     bool mEditing{false};
     bool mFocusCleanupPending{false};
+    // Byte index of the insertion point; kCaretAtEnd follows the end of the text. Lives in
+    // the tail padding, so the view does not grow.
+    static constexpr std::uint16_t kCaretAtEnd{0xffffU};
+    std::uint16_t mCaret{kCaretAtEnd};
 };
 
 class ProgressView final : public View

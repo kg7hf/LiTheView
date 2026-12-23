@@ -55,6 +55,10 @@ add_executable(litheview_n2_core_widgets_tests n2_core_widgets_test.cpp)
 target_link_libraries(litheview_n2_core_widgets_tests PRIVATE LitheView::Core LitheView::CompactFont)
 litheview_configure_first_party_target(litheview_n2_core_widgets_tests)
 add_test(NAME litheview_n2_core_widgets_tests COMMAND litheview_n2_core_widgets_tests)
+add_executable(litheview_n4_input_tests n4_input_test.cpp)
+target_link_libraries(litheview_n4_input_tests PRIVATE LitheView::Core LitheView::CompactFont)
+litheview_configure_first_party_target(litheview_n4_input_tests)
+add_test(NAME litheview_n4_input_tests COMMAND litheview_n4_input_tests)
 add_executable(litheview_control_events_tests control_events_test.cpp)
 target_link_libraries(litheview_control_events_tests PRIVATE LitheView::Core LitheView::CompactFont)
 litheview_configure_first_party_target(litheview_control_events_tests)
@@ -158,6 +162,18 @@ add_test(NAME litheview_headless_form_tests
     COMMAND litheview_headless_form_tests
         ${PROJECT_SOURCE_DIR}/tests/headless-goldens
         ${CMAKE_CURRENT_BINARY_DIR}/headless-failures)
+if(TARGET LitheView::GeneratedTerminal)
+    # N4 slice 1 widgets (grid, caret, label wrap, refused press) as checksum goldens at 480x272.
+    add_executable(litheview_n4_widgets_golden_tests n4_widgets_golden_test.cpp)
+    target_link_libraries(litheview_n4_widgets_golden_tests PRIVATE
+        LitheView::PlatformHeadless LitheView::GeneratedTerminal)
+    litheview_configure_first_party_target(litheview_n4_widgets_golden_tests)
+    litheview_allow_msvc_headers_without_exceptions(litheview_n4_widgets_golden_tests)
+    add_test(NAME litheview_n4_widgets_golden_tests
+        COMMAND litheview_n4_widgets_golden_tests
+            ${PROJECT_SOURCE_DIR}/tests/headless-goldens
+            ${CMAKE_CURRENT_BINARY_DIR}/n4-failures)
+endif()
 # Golden frames: the render program writes each frame, tools/golden_frames.py compares it pixel for
 # pixel with the reference image in tests/golden-frames (docs/GOLDEN_FRAMES.md).
 add_executable(litheview_golden_frames_render golden_frames_test.cpp

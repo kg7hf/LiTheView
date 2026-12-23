@@ -114,6 +114,16 @@ std::optional<Key> defaultKeyBinding(KeyCode code) noexcept
         return Key::select;
     case KeyCode::escape:
         return Key::back;
+    case KeyCode::home:
+        return Key::home;
+    case KeyCode::end:
+        return Key::end;
+    case KeyCode::pageUp:
+        return Key::pageUp;
+    case KeyCode::pageDown:
+        return Key::pageDown;
+    case KeyCode::deleteKey:
+        return Key::deleteKey;
     default:
         return std::nullopt;
     }

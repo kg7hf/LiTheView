@@ -67,6 +67,7 @@ enum class EventKind : std::uint8_t
     press,
     move,
     release,
+    wheel,
     advance,
     capture
 };
@@ -88,6 +89,7 @@ struct ScriptEvent
     char32_t codepoint{0U};
     Point position{};
     std::uint32_t value{0U}; // milliseconds for advance, the label for capture
+    std::int32_t delta{0};   // wheel: 120 to a notch, positive away from the user
 
     [[nodiscard]] static constexpr ScriptEvent keyPress(Key pressed) noexcept
     {
@@ -114,6 +116,12 @@ struct ScriptEvent
     [[nodiscard]] static constexpr ScriptEvent release(Point at) noexcept
     {
         return pointer(EventKind::release, at);
+    }
+    [[nodiscard]] static constexpr ScriptEvent wheel(Point at, std::int32_t delta) noexcept
+    {
+        ScriptEvent event = pointer(EventKind::wheel, at);
+        event.delta = delta;
+        return event;
     }
     [[nodiscard]] static constexpr ScriptEvent advance(std::uint32_t milliseconds) noexcept
     {
@@ -184,6 +192,7 @@ public:
     [[nodiscard]] InputOutcome key(Key pressed) noexcept;
     [[nodiscard]] InputOutcome text(char32_t codepoint) noexcept;
     [[nodiscard]] InputOutcome pointer(PointerPhase phase, Point at) noexcept;
+    [[nodiscard]] InputOutcome wheel(Point at, std::int32_t delta) noexcept;
     [[nodiscard]] InputOutcome advance(std::uint32_t milliseconds) noexcept;
     // Draws what is damaged. False when the display is not valid or the application cannot render.
     [[nodiscard]] bool render() noexcept;

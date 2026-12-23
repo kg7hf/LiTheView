@@ -3,7 +3,7 @@
 
 cmake_minimum_required(VERSION 3.25)
 
-set(LITHEVIEW_VERSION 0.4.0)
+set(LITHEVIEW_VERSION 0.5.0)
 set(LITHEVIEW_IS_TOP_LEVEL OFF)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     set(LITHEVIEW_IS_TOP_LEVEL ON)
@@ -202,6 +202,7 @@ add_library(litheview_core STATIC
     src/controller.cpp
     src/display.cpp
     src/gesture.cpp
+    src/grid_view.cpp
     src/generated_font.cpp
     src/memory_budget.cpp
     src/painter.cpp
@@ -440,15 +441,22 @@ if(LITHEVIEW_ENABLE_EMBEDDED_BUDGET_GATE AND
     # added with the telemetry views: 2,820 bytes more in demo.cpp. A program that names its kinds does
     # not pay this; the round fixture names its kinds (+6).
     set(litheview_all_kinds_fixture_text_allowance 2900)
+    # N4 slice 1 (docs/CONFORMANCE.md, "N4 slice 1 allowance"): the grid (GridView, 3,819 bytes in its
+    # own object), the text caret and label wrap (+986 in widgets.cpp) and the wheel route, the new keys
+    # and the refused-press report (+566 across the controller, view and application sources) add 5,420
+    # bytes to every archive sum. Every profile carries it, because they all sum the whole Core archive;
+    # a linked program pays only for the pieces it uses.
+    set(litheview_n4_slice1_input_grid_text_allowance 5500)
     # Packed-only Core configurations have no board/application fixture. Keep
     # their archive and stack checks independent of an application transport.
     if(NOT LITHEVIEW_BUILD_RENDERING_FIXTURES)
+        math(EXPR litheview_core_only_max_text_bytes "68000 + ${litheview_n4_slice1_input_grid_text_allowance}")
         add_custom_target(litheview_embedded_core_budget ALL
             COMMAND ${CMAKE_COMMAND}
                 -DSIZE_TOOL=${CMAKE_SIZE}
                 -DCORE_ARCHIVE=$<TARGET_FILE:litheview_core>
                 -DSTACK_ROOT=${CMAKE_BINARY_DIR}
-                -DMAX_TEXT_BYTES=68000
+                -DMAX_TEXT_BYTES=${litheview_core_only_max_text_bytes}
                 -DMAX_DATA_BYTES=256
                 -DMAX_BSS_BYTES=256
                 -DMAX_STACK_FRAME_BYTES=${LITHEVIEW_EMBEDDED_STACK_FRAME_LIMIT}
@@ -468,7 +476,7 @@ if(LITHEVIEW_ENABLE_EMBEDDED_BUDGET_GATE AND
     # This explicit feature allowance is a regression ceiling, not MCU placement
     # evidence. Per-control RAM ceilings and application target budgets stay fixed.
     math(EXPR litheview_embedded_max_text_bytes
-        "${litheview_embedded_max_text_bytes} + ${litheview_control_events_text_allowance} + ${litheview_text_events_text_allowance} + ${litheview_drop_down_text_allowance}")
+        "${litheview_embedded_max_text_bytes} + ${litheview_control_events_text_allowance} + ${litheview_text_events_text_allowance} + ${litheview_drop_down_text_allowance} + ${litheview_n4_slice1_input_grid_text_allowance}")
     if(NOT litheview_resolved_demo_font_backend STREQUAL "GENERATED_SANS")
         # The compact-font ceilings were measured over by exactly this feature. The generated-font
         # ceilings carry room for the larger font archive and still pass without it.
@@ -524,7 +532,7 @@ if(LITHEVIEW_ENABLE_EMBEDDED_BUDGET_GATE AND
     # All profiles include the same Core event implementation in their archive sum.
     foreach(profile_budget IN ITEMS litheview_round_profile_max_text_bytes)
         math(EXPR ${profile_budget}
-            "${${profile_budget}} + ${litheview_control_events_text_allowance} + ${litheview_drop_down_text_allowance} + ${litheview_telemetry_views_text_allowance}")
+            "${${profile_budget}} + ${litheview_control_events_text_allowance} + ${litheview_drop_down_text_allowance} + ${litheview_telemetry_views_text_allowance} + ${litheview_n4_slice1_input_grid_text_allowance}")
     endforeach()
 
     if(TARGET litheview_stm32u545_round_probe)

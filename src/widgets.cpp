@@ -122,6 +122,33 @@ void LabelView::setRawText(bool raw) noexcept
     }
 }
 
+void LabelView::setWrap(TextWrap wrap) noexcept
+{
+    if (mWrap != wrap)
+    {
+        mWrap = wrap;
+        invalidate();
+    }
+}
+
+void LabelView::setMaxLines(std::uint16_t lines) noexcept
+{
+    if (mMaxLines != lines)
+    {
+        mMaxLines = lines;
+        invalidate();
+    }
+}
+
+void LabelView::setEllipsis(bool ellipsis) noexcept
+{
+    if (mEllipsis != ellipsis)
+    {
+        mEllipsis = ellipsis;
+        invalidate();
+    }
+}
+
 void LabelView::drawSelf(Painter& painter, Rect absoluteFrame) noexcept
 {
     View::drawSelf(painter, absoluteFrame);
@@ -131,6 +158,9 @@ void LabelView::drawSelf(Painter& painter, Rect absoluteFrame) noexcept
     options.align = current.textAlign;
     options.scale = current.textScale;
     options.rawText = mRawText;
+    options.wrap = mWrap;
+    options.maxLines = mMaxLines;
+    options.overflow = mEllipsis ? TextOverflow::ellipsis : TextOverflow::clip;
     painter.drawTextLayout({absoluteFrame.x + inset,
                             absoluteFrame.y,
                             absoluteFrame.width - (inset * 2),
@@ -519,6 +549,33 @@ std::string_view TextFieldView::text() const noexcept
     return mBuffer.empty() ? std::string_view{} : std::string_view{mBuffer.data(), length()};
 }
 
+std::size_t TextFieldView::caret() const noexcept
+{
+    return std::min<std::size_t>(mCaret, length());
+}
+
+bool TextFieldView::setCaret(std::size_t index) noexcept
+{
+    const InteractionGuard guard{*this};
+    if (!guard)
+    {
+        return false;
+    }
+    placeCaret(index);
+    return true;
+}
+
+void TextFieldView::placeCaret(std::size_t index) noexcept
+{
+    std::size_t target = std::min(index, length());
+    while (target > 0U && (detail::codeUnit(mBuffer[target]) & 0xc0U) == 0x80U)
+    {
+        --target;
+    }
+    mCaret = detail::saturatingNarrow<std::uint16_t>(target);
+    invalidate();
+}
+
 bool TextFieldView::setText(std::string_view textValue) noexcept
 {
     const InteractionGuard guard{*this};
@@ -533,6 +590,7 @@ bool TextFieldView::setText(std::string_view textValue) noexcept
     }
     mBuffer[textValue.size()] = '\0';
     mEditing = false;
+    mCaret = kCaretAtEnd;
     invalidate();
     return true;
 }
@@ -579,9 +637,14 @@ std::expected<void, TextEditError> TextFieldView::beginEdit() noexcept
     {
         return std::unexpected(TextEditError::disabled);
     }
+    const bool wasEditing = mEditing;
     if (!startEdit())
     {
         return std::unexpected(TextEditError::storageUnavailable);
+    }
+    if (!wasEditing)
+    {
+        mCaret = kCaretAtEnd;
     }
     return {};
 }
@@ -622,6 +685,7 @@ void TextFieldView::restoreEdit() noexcept
     const bool changed = text() != initial;
     std::memcpy(mBuffer.data(), mEditBuffer.data(), initial.size() + 1U);
     mEditing = false;
+    mCaret = kCaretAtEnd;
     invalidate();
     if (changed)
     {
@@ -663,7 +727,99 @@ bool TextFieldView::handleKey(Key key) noexcept
         return result || (result.error() != TextEditError::reentrant &&
                           result.error() != TextEditError::disabled);
     }
-    return false;
+    return moveCaretKey(key);
+}
+
+bool TextFieldView::caretKeysUsable() const noexcept
+{
+    return !mBuffer.empty() && (mEditing || mEditBuffer.empty());
+}
+
+// The caret one whole UTF-8 character before or after where it is, clamped to the text.
+std::size_t TextFieldView::caretStep(bool forward) const noexcept
+{
+    const std::size_t at = caret();
+    const std::size_t end = length();
+    std::size_t index = forward ? std::min(at + 1U, end) : (at == 0U ? 0U : at - 1U);
+    const auto continuation = [this](std::size_t position) noexcept
+    {
+        return (detail::codeUnit(mBuffer[position]) & 0xc0U) == 0x80U;
+    };
+    while (forward ? (index < end && continuation(index)) : (index > 0U && continuation(index)))
+    {
+        index = forward ? index + 1U : index - 1U;
+    }
+    return index;
+}
+
+bool TextFieldView::moveCaretKey(Key key) noexcept
+{
+    const InteractionGuard guard{*this};
+    if (!guard || !interactionEnabled() || !caretKeysUsable())
+    {
+        return false;
+    }
+    switch (key)
+    {
+    case Key::home:
+        placeCaret(0U);
+        return true;
+    case Key::end:
+        placeCaret(length());
+        return true;
+    case Key::left:
+    case Key::right:
+        if (!mEditing)
+        {
+            return false; // Without an edit in progress they move the focus.
+        }
+        placeCaret(caretStep(key == Key::right));
+        return true;
+    case Key::deleteKey:
+        return eraseAtCaret();
+    default:
+        return false;
+    }
+}
+
+bool TextFieldView::eraseRange(std::size_t from, std::size_t to) noexcept
+{
+    const std::size_t currentLength = length();
+    if (from >= to || to > currentLength)
+    {
+        return false;
+    }
+    if (!mEditBuffer.empty() && !startEdit())
+    {
+        return false;
+    }
+    std::memmove(mBuffer.data() + from, mBuffer.data() + to, currentLength - to + 1U);
+    mCaret = detail::saturatingNarrow<std::uint16_t>(from);
+    invalidate();
+    notifyTextChanged({currentLength, text()});
+    return true;
+}
+
+bool TextFieldView::eraseBeforeCaret() noexcept
+{
+    const std::size_t at = caret();
+    std::size_t from = at == 0U ? 0U : at - 1U;
+    while (from > 0U && (detail::codeUnit(mBuffer[from]) & 0xc0U) == 0x80U)
+    {
+        --from;
+    }
+    return eraseRange(from, at);
+}
+
+bool TextFieldView::eraseAtCaret() noexcept
+{
+    const std::size_t at = caret();
+    std::size_t to = std::min(at + 1U, length());
+    while (to < length() && (detail::codeUnit(mBuffer[to]) & 0xc0U) == 0x80U)
+    {
+        ++to;
+    }
+    return eraseRange(at, to);
 }
 
 void TextFieldView::focusChanged() noexcept
@@ -695,27 +851,11 @@ bool TextFieldView::handleTextInput(char32_t codepoint) noexcept
     {
         return false;
     }
-    std::size_t currentLength = length();
+    const std::size_t currentLength = length();
     const auto previousLength = currentLength;
     if (codepoint == U'\b')
     {
-        if (currentLength == 0U)
-        {
-            return false;
-        }
-        if (!mEditBuffer.empty() && !startEdit())
-        {
-            return false;
-        }
-        --currentLength;
-        while (currentLength > 0U && (detail::codeUnit(mBuffer[currentLength]) & 0xc0U) == 0x80U)
-        {
-            --currentLength;
-        }
-        mBuffer[currentLength] = '\0';
-        invalidate();
-        notifyTextChanged({previousLength, text()});
-        return true;
+        return currentLength != 0U && eraseBeforeCaret();
     }
     if (codepoint < 0x20U || codepoint > 0x10ffffU ||
         (codepoint >= 0xd800U && codepoint <= 0xdfffU))
@@ -754,11 +894,13 @@ bool TextFieldView::handleTextInput(char32_t codepoint) noexcept
     {
         return false;
     }
+    const std::size_t at = caret();
+    std::memmove(mBuffer.data() + at + encodedLength, mBuffer.data() + at, currentLength - at + 1U);
     for (std::size_t index = 0U; index < encodedLength; ++index)
     {
-        mBuffer[currentLength + index] = encoded[index];
+        mBuffer[at + index] = encoded[index];
     }
-    mBuffer[currentLength + encodedLength] = '\0';
+    mCaret = detail::saturatingNarrow<std::uint16_t>(at + encodedLength);
     invalidate();
     notifyTextChanged({previousLength, text()});
     return true;
@@ -779,17 +921,23 @@ void TextFieldView::drawSelf(Painter& painter, Rect absoluteFrame) noexcept
     const Color textColor = value.empty() ? Color::rgb(0x7a8494U) : current.foreground;
     const Rect textFrame{
         absoluteFrame.x + 8, absoluteFrame.y, absoluteFrame.width - 16, absoluteFrame.height};
-    painter.drawText(textFrame,
+    // Text wider than the field slides left so the caret stays inside it.
+    const std::int32_t caretOffset =
+        focused() ? Painter::measureText(value.substr(0U, caret()), mFont, current.textScale).width
+                  : 0;
+    const std::int32_t slide = std::max<std::int32_t>(0, caretOffset + 3 - textFrame.width);
+    const Rect saved = painter.clip();
+    painter.setClip(intersect(saved, textFrame));
+    painter.drawText({textFrame.x - slide, textFrame.y, textFrame.width + slide, textFrame.height},
                      visible,
                      mFont,
                      textColor,
                      {HorizontalAlign::left, VerticalAlign::center},
                      current.textScale);
+    painter.setClip(saved);
     if (focused())
     {
-        const TextMetrics metrics = Painter::measureText(value, mFont, current.textScale);
-        std::int32_t caretX = textFrame.x + metrics.width + 1;
-        caretX = std::min(caretX, textFrame.right() - 2);
+        const std::int32_t caretX = textFrame.x + caretOffset + 1 - slide;
         painter.fillRect({caretX, absoluteFrame.y + 7, 2, absoluteFrame.height - 14},
                          current.accent);
     }

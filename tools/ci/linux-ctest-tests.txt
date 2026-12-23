@@ -4,6 +4,7 @@ litheview_designer_preview_tests
 litheview_tests
 litheview_control_objects_tests
 litheview_n2_core_widgets_tests
+litheview_n4_input_tests
 litheview_terminal_fonts_tests
 litheview_font_sizes_tests
 litheview_control_events_tests
@@ -31,3 +32,4 @@ litheview_golden_frames
 litheview_golden_frames_self_tests
 litheview_headless_platform_tests
 litheview_headless_form_tests
+litheview_n4_widgets_golden_tests

@@ -248,6 +248,11 @@ bool View::handleKey([[maybe_unused]] Key key) noexcept
     return false;
 }
 
+bool View::handleScroll([[maybe_unused]] std::int32_t delta) noexcept
+{
+    return false;
+}
+
 bool View::handleTextInput([[maybe_unused]] char32_t codepoint) noexcept
 {
     return false;
@@ -522,6 +527,61 @@ View* View::hitTestFocusable(Point point, Point parentOrigin) noexcept
         return topmost;
     }
     return focusable() ? this : nullptr;
+}
+
+View* View::hitTestDeepest(Point point, Point parentOrigin) noexcept
+{
+    if (!mVisible || !mEnabled)
+    {
+        return nullptr;
+    }
+    const Rect absolute = absoluteFrame(parentOrigin);
+    if (!absolute.contains(point))
+    {
+        return nullptr;
+    }
+    const Point offset = childOffset();
+    const Point childOrigin{detail::saturatingAdd(absolute.x, offset.x),
+                            detail::saturatingAdd(absolute.y, offset.y)};
+    View* topmost = nullptr;
+    for (View* child = mFirstChild; child != nullptr; child = child->mNextSibling)
+    {
+        if (View* match = child->hitTestDeepest(point, childOrigin))
+        {
+            topmost = match;
+        }
+    }
+    return topmost != nullptr ? topmost : this;
+}
+
+View* View::hitTestRefused(Point point, Point parentOrigin, bool ancestorDisabled) noexcept
+{
+    if (!mVisible)
+    {
+        return nullptr;
+    }
+    const Rect absolute = absoluteFrame(parentOrigin);
+    if (!absolute.contains(point))
+    {
+        return nullptr;
+    }
+    const bool disabled = ancestorDisabled || !mEnabled;
+    const Point offset = childOffset();
+    const Point childOrigin{detail::saturatingAdd(absolute.x, offset.x),
+                            detail::saturatingAdd(absolute.y, offset.y)};
+    View* topmost = nullptr;
+    for (View* child = mFirstChild; child != nullptr; child = child->mNextSibling)
+    {
+        if (View* match = child->hitTestRefused(point, childOrigin, disabled))
+        {
+            topmost = match;
+        }
+    }
+    if (topmost != nullptr)
+    {
+        return topmost;
+    }
+    return disabled && mFocusable ? this : nullptr;
 }
 
 View* View::hitTestPointer(Point point, Point parentOrigin) noexcept
